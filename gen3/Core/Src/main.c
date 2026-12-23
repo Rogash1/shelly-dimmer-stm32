@@ -45,7 +45,7 @@ void supervision_tick(uint32_t dt)
 {
   float temp;
 
-  ntc_update();
+  phase_monitor();
   temp = ntc_temperature();
   if (overtemp) {
     if (temp < 97.0f)
@@ -376,11 +376,11 @@ static void MX_USART1_UART_Init(void)
     Error_Handler();
   if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
     Error_Handler();
-  if (HAL_UART_RegisterRxEventCallback(&huart1, uart_rx_event_cb) != HAL_OK)
+  if (HAL_UART_RegisterRxEventCallback(&huart1, uart_debug_rx_event_cb) != HAL_OK)
     Error_Handler();
-  if (HAL_UART_RegisterCallback(&huart1, HAL_UART_TX_COMPLETE_CB_ID, uart_tx_cplt_cb) != HAL_OK)
+  if (HAL_UART_RegisterCallback(&huart1, HAL_UART_TX_COMPLETE_CB_ID, uart_debug_tx_cplt_cb) != HAL_OK)
     Error_Handler();
-  if (HAL_UART_RegisterCallback(&huart1, HAL_UART_ERROR_CB_ID, uart_error_cb) != HAL_OK)
+  if (HAL_UART_RegisterCallback(&huart1, HAL_UART_ERROR_CB_ID, uart_debug_error_cb) != HAL_OK)
     Error_Handler();
 }
 
@@ -399,9 +399,9 @@ static void MX_USART2_UART_Init(void)
   huart2.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
   if (HAL_UART_Init(&huart2) != HAL_OK)
     Error_Handler();
-  if (HAL_UART_RegisterRxEventCallback(&huart2, uart_debug_rx_event_cb) != HAL_OK)
+  if (HAL_UART_RegisterRxEventCallback(&huart2, uart_cmd_rx_event_cb) != HAL_OK)
     Error_Handler();
-  if (HAL_UART_RegisterCallback(&huart2, HAL_UART_ERROR_CB_ID, uart_debug_error_cb) != HAL_OK)
+  if (HAL_UART_RegisterCallback(&huart2, HAL_UART_ERROR_CB_ID, uart_cmd_error_cb) != HAL_OK)
     Error_Handler();
 }
 
@@ -542,8 +542,8 @@ int main(void)
   MX_TIM2_Init();
 
   watchdog_init(&hiwdg);
-  uart_cmd_init(&huart1);
-  uart_debug_init(&huart2);
+  uart_debug_init(&huart1);
+  uart_cmd_init(&huart2);
   phase_init(&htim3, &htim2, &hcomp1, &hcomp2);
   adc_init(&hadc1);
   config_init(&hcrc);

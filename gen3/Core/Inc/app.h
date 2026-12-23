@@ -132,16 +132,18 @@ int32_t adc_power(int channel);
 int32_t adc_ch7_avg(void);
 float adc_vbat(void);
 int32_t adc_ntc_raw(void);
-void ntc_update(void);
+void phase_monitor(void);
 float ntc_temperature(void);
 
 /* phase control (group B) */
 void phase_init(TIM_HandleTypeDef *htim_phase, TIM_HandleTypeDef *htim_free,
                 COMP_HandleTypeDef *hcomp_a, COMP_HandleTypeDef *hcomp_b);
-void phase_set_mode(int mode);
+void phase_set_mode(int m);
 int32_t phase_position(void);
 int32_t phase_period(void);
+void phase_request(int32_t level);
 void phase_set_level(int channel, int value);
+const char *phase_mode_name(void);
 int phase_get_level(int channel);
 int phase_max_delay(void);
 void phase_overload_clear(void);
@@ -153,15 +155,15 @@ bool zero_cross_present(void);
 void phase_poll(void);
 
 /* UART (group C) */
-void uart_cmd_init(UART_HandleTypeDef *huart);
 void uart_debug_init(UART_HandleTypeDef *huart);
+void uart_cmd_init(UART_HandleTypeDef *huart);
 void uart_cmd_poll(void);
 bool uart_tx_idle(void);
 void debug_print(const char *fmt, ...);
-void uart_rx_event_cb(UART_HandleTypeDef *huart, uint16_t size);
-void uart_tx_cplt_cb(UART_HandleTypeDef *huart);
-void uart_error_cb(UART_HandleTypeDef *huart);
 void uart_debug_rx_event_cb(UART_HandleTypeDef *huart, uint16_t size);
+void uart_debug_tx_cplt_cb(UART_HandleTypeDef *huart);
 void uart_debug_error_cb(UART_HandleTypeDef *huart);
+void uart_cmd_rx_event_cb(UART_HandleTypeDef *huart, uint16_t size);
+void uart_cmd_error_cb(UART_HandleTypeDef *huart);
 
 #endif /* APP_H */

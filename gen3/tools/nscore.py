@@ -9,6 +9,7 @@ tc = 'toolchain/bin/arm-none-eabi-'
 inc = ['-ICore/Inc', '-Ivendor/stm32g0xx-hal-driver-1.4.5/Inc', '-Ivendor/cmsis-device-g0-1.4.3/Include',
        '-Ivendor/cmsis-core-5.6.0_cm0/Include']
 defs = os.environ.get('VARIANT_DEFS', '').split()
+defs += subprocess.run(['bash', '-c', '. ./sources.sh; src_flags "$0"', src], capture_output=True, text=True).stdout.split()
 t = tempfile.mkdtemp()
 o = os.path.join(t, 'o.o')
 subprocess.run([tc + 'gcc', '-mcpu=cortex-m0plus', '-mthumb', '-Os', '-DSTM32G051xx', '-DUSE_HAL_DRIVER',
