@@ -164,8 +164,8 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         out[4] = 17;
         ch = rx.buf[4];
         debug_print("STES: RSET lRL wrong param\r\n");
-        out[6] = 0;
         out[5] = ch;
+        out[6] = 0;
         n = 3;
         break;
       case 0x52:
@@ -203,9 +203,9 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
       case 0x64:
         out[4] = 0;
         u = __REV16(rx.buf[4] | rx.buf[5] << 8);
+        out[6] = u;
         stes_set_param(u);
         out[5] = u >> 8;
-        out[6] = u;
         n = 3;
         break;
       case 0x65:
