@@ -19,14 +19,42 @@ typedef union {
   };
   struct {
     uint32_t : 17;
-    uint32_t calib : 7;   /* bit 17: calibration done */
+    uint32_t calib : 7;   /* bit 17: calibration required */
     uint32_t : 8;
+  };
+  struct {
+    uint32_t mode_ok : 1;
+    uint32_t trailing : 1;
+    uint32_t mode_b2 : 1;
+    uint32_t : 14;
+    uint32_t uncalibrated : 1;
+    uint32_t grid_220v : 1;
+    uint32_t : 13;
   };
 } config_flags_t;
 
+typedef union {
+  uint32_t raw;
+  struct {
+    uint32_t lo : 16;
+    uint32_t max_level : 16;  /* calibrated maximum level */
+  };
+} config_word1_t;
+
+/* Interface calibration points (config block offset 8). */
 typedef struct {
-  config_flags_t flags;
-  uint32_t word1;         /* bits 16..31: calibration value */
+  int32_t pt[11];
+  int32_t min;
+  int32_t max;
+} calib_points_t;
+
+/* Configuration header: one flash double-word. */
+typedef union {
+  uint64_t dw;
+  struct {
+    config_flags_t flags;
+    config_word1_t word1;
+  };
 } config_header_t;
 
 /* main.c */
@@ -48,14 +76,24 @@ void sync_lost_clear(void);
 
 /* config (group A) */
 config_header_t config_get(void);
-void config_set(config_header_t header);
+int config_set(config_header_t header);
 void config_init(CRC_HandleTypeDef *hcrc);
 void config_load_flags(void);
-void calibration_init(int channel, uint32_t value, uint8_t enable);
+void calibration_init(int channel, uint16_t value, uint8_t enable);
 
-/* dimmer control (group A) */
+/* calibration state machine (dimmer.c) */
+void dimmer_calibrate(int channel, uint32_t mode);
+uint8_t dimmer_needs_calibration(int channel);
 bool dimmer_mode_flag(int channel);
 void dimmer_control_tick(void);
+uint8_t dimmer_level_fault(int channel);
+uint8_t dimmer_sync_fault(int channel);
+
+/* output control (group A) */
+calib_points_t *config_points(int channel);
+void dimmer_set_ramp(int channel, int rate);
+int dimmer_probe_level(int channel);
+uint8_t dimmer_busy(int channel);
 bool dimmer_is_on(int channel);
 void dimmer_set_level(int channel, int level);
 int dimmer_measure(void);
@@ -82,6 +120,9 @@ void phase_init(TIM_HandleTypeDef *htim_phase, TIM_HandleTypeDef *htim_free,
 void phase_set_mode(int mode);
 int32_t phase_position(void);
 int32_t phase_period(void);
+void phase_overload_clear(void);
+uint8_t phase_overload(void);
+bool phase_ready(void);
 int phase_edge_trailing(void);
 void phase_toggle_edge(void);
 bool zero_cross_present(void);
@@ -91,6 +132,7 @@ void phase_poll(void);
 void uart_cmd_init(UART_HandleTypeDef *huart);
 void uart_debug_init(UART_HandleTypeDef *huart);
 void uart_cmd_poll(void);
+bool uart_tx_idle(void);
 void debug_print(const char *fmt, ...);
 void uart_rx_event_cb(UART_HandleTypeDef *huart, uint16_t size);
 void uart_tx_cplt_cb(UART_HandleTypeDef *huart);

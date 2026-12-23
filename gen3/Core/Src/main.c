@@ -161,12 +161,10 @@ uint16_t config_get_param(void)
 void config_set_param(uint16_t value)
 {
   config_header_t h = config_get();
-  config_flags_t flags;
 
-  flags.raw = ((uint32_t)value << 16) | (uint16_t)h.flags.raw;
-  h.flags = flags;
+  h.flags.param = value;
   config_set(h);
-  mode_apply(flags);
+  mode_apply(h.flags);
 }
 
 void config_reapply_mode(void)
@@ -331,11 +329,11 @@ static void MX_COMP1_Init(void)
   hcomp1.Init.InputPlus = COMP_INPUT_PLUS_IO3;
   hcomp1.Init.InputMinus = COMP_INPUT_MINUS_IO3;
   hcomp1.Init.OutputPol = COMP_OUTPUTPOL_NONINVERTED;
-  hcomp1.Init.WindowMode = COMP_WINDOWMODE_DISABLE;
   hcomp1.Init.WindowOutput = COMP_WINDOWOUTPUT_EACH_COMP;
-  hcomp1.Init.Mode = COMP_POWERMODE_MEDIUMSPEED;
   hcomp1.Init.Hysteresis = COMP_HYSTERESIS_MEDIUM;
   hcomp1.Init.BlankingSrce = COMP_BLANKINGSRC_NONE;
+  hcomp1.Init.Mode = COMP_POWERMODE_MEDIUMSPEED;
+  hcomp1.Init.WindowMode = COMP_WINDOWMODE_DISABLE;
   hcomp1.Init.TriggerMode = COMP_TRIGGERMODE_IT_RISING_FALLING;
   if (HAL_COMP_Init(&hcomp1) != HAL_OK)
     Error_Handler();
@@ -347,11 +345,11 @@ static void MX_COMP2_Init(void)
   hcomp2.Init.InputPlus = COMP_INPUT_PLUS_IO2;
   hcomp2.Init.InputMinus = COMP_INPUT_MINUS_IO2;
   hcomp2.Init.OutputPol = COMP_OUTPUTPOL_NONINVERTED;
-  hcomp2.Init.WindowMode = COMP_WINDOWMODE_DISABLE;
   hcomp2.Init.WindowOutput = COMP_WINDOWOUTPUT_EACH_COMP;
-  hcomp2.Init.Mode = COMP_POWERMODE_MEDIUMSPEED;
   hcomp2.Init.Hysteresis = COMP_HYSTERESIS_MEDIUM;
   hcomp2.Init.BlankingSrce = COMP_BLANKINGSRC_NONE;
+  hcomp2.Init.Mode = COMP_POWERMODE_MEDIUMSPEED;
+  hcomp2.Init.WindowMode = COMP_WINDOWMODE_DISABLE;
   hcomp2.Init.TriggerMode = COMP_TRIGGERMODE_IT_RISING_FALLING;
   if (HAL_COMP_Init(&hcomp2) != HAL_OK)
     Error_Handler();
@@ -421,7 +419,6 @@ static void MX_ADC1_Init(void)
   hadc1.Init.LowPowerAutoPowerOff = DISABLE;
   hadc1.Init.ContinuousConvMode = ENABLE;
   hadc1.Init.NbrOfConversion = 1;
-  hadc1.Init.DiscontinuousConvMode = DISABLE;
   hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
   hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
   hadc1.Init.DMAContinuousRequests = ENABLE;
@@ -434,7 +431,6 @@ static void MX_ADC1_Init(void)
 
   sConfig.Channel = ADC_CHANNEL_6;
   sConfig.Rank = ADC_RANK_CHANNEL_NUMBER;
-  sConfig.SamplingTime = ADC_SAMPLINGTIME_COMMON_1;
   if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
     Error_Handler();
   sConfig.Channel = ADC_CHANNEL_7;
@@ -526,7 +522,7 @@ int main(void)
 {
   config_header_t hdr;
   config_flags_t flags;
-  uint32_t word1;
+  config_word1_t word1;
   uint8_t uncalibrated;
 
   HAL_Init();
@@ -556,7 +552,7 @@ int main(void)
   word1 = hdr.word1;
   mode_apply(flags);
   uncalibrated = ~flags.calib;
-  calibration_init(0, word1 >> 16, uncalibrated & 1);
+  calibration_init(0, word1.raw >> 16, uncalibrated & 1);
   config_load_flags();
 
   while (1) {
@@ -569,9 +565,12 @@ int main(void)
     }
     uart_cmd_poll();
     now = HAL_GetTick();
-    if (now != last_tick) {
-      supervision_tick(now > last_tick ? now - last_tick : now + ~last_tick);
-      last_tick = now;
+    {
+      uint32_t last = last_tick;
+      if (now != last) {
+        supervision_tick(now > last ? now - last : now + ~last);
+        last_tick = now;
+      }
     }
     phase_poll();
   }
