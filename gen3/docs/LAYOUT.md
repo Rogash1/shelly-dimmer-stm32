@@ -1,0 +1,38 @@
+# Gen3/Gen4 coprocessor (STES-EU `2ed20aab…`): image layout
+
+Offline analysis of the stock image (62,224 bytes, base 0x08000000, STM32G051,
+Cortex-M0+). Addresses are absolute. Nothing in this tree contains or is copied
+from the image; the reference stays local (`gen3/reference/`, ignored by git).
+
+## Toolchain and configuration (see Shelly_Multi_Gen/docs/GEN3_TOOLCHAIN.md)
+- GNU Tools for STM32 10.3-2021.10, `-mcpu=cortex-m0plus -mthumb -Os`,
+  `-ffunction-sections -fdata-sections`, newlib-nano with float printf.
+- STM32CubeG0 HAL driver v1.4.5 with CMSIS device G0 v1.4.3 (same release date).
+- `stm32g0xx_hal_conf.h` is the v1.4.5 template with
+  `USE_HAL_{ADC,COMP,TIM,UART}_REGISTER_CALLBACKS = 1`. With this, every HAL
+  function linked into the image matches exactly (106 functions ≥ 16 bytes,
+  17,048 bytes). The template alone gives 83. Prefetch and tick priority stay at
+  the template values: changing either loses matches.
+
+## Section order
+| Range | Content | Status |
+|---|---|---|
+| 0x08000000–0xb8 | vector table, 46 entries (16 + 30 IRQ) | |
+| 0xb8–0x150 | crtbegin (`__do_global_dtors_aux`, `frame_dummy`, …) | library |
+| 0x150–0x325c | plain `.text`: `strlen`, `__gnu_thumb1_case_*`, libgcc division and soft-float (`__aeabi_*`, `__clzsi2`) | exact |
+| 0x325c–0x5534 | **application group A** (main at 0x368c) | to reconstruct |
+| 0x5534–0x55a8 | `stm32g0xx_it.c` (NMI, HardFault, SVC, PendSV, SysTick, IRQ handlers) | to reconstruct |
+| 0x55a8–~0x58f8 | `stm32g0xx_hal_msp.c` | to reconstruct |
+| ~0x58f8–0x9b88 | HAL in CubeMX Makefile order: adc, adc_ex, comp, crc, crc_ex, iwdg, tim, tim_ex, hal, rcc, rcc_ex, flash, flash_ex, gpio, dma, pwr_ex, cortex, uart, uart_ex | exact with the derived conf |
+| 0x9b88–0xa334 | **application group B** (phase control: TIM compare registers, zero-cross filtering) | to reconstruct |
+| 0xa334 | `SystemInit` (empty: no `USER_VECT_TAB_ADDRESS`) | |
+| 0xa336–0xa3a4 | `syscalls.c` (CubeIDE template) | |
+| 0xa3a4–0xa3e4 | `sysmem.c` `_sbrk` (heap end 0x20004400 = 18 KiB − 1 KiB stack) | |
+| 0xa3e4–0xa6bc | **application group C** (NTC temperature with `log()`, UART TX queue, …) | to reconstruct |
+| 0xa6bc–0xa71c | startup (`Reset_Handler`, `Default_Handler`) + `__errno` | |
+| 0xa71c–~0xf0c0 | newlib-nano (printf incl. float, dtoa, malloc, stdio), libm `log`, then rodata | library exact |
+| 0xf0c0–0xf310 | `.data` initialisers (copied to 0x20000000–0x20000250; `.bss` to 0x20001104). `FLASH_Program_Fast` sits here (RAM function) | |
+
+Application code to reconstruct: groups A, B and C, plus it.c and msp.c.
+That is about 140 functions and roughly 13 KB of code. HAL, libraries and
+startup are already matched.

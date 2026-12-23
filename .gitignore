@@ -15,3 +15,8 @@ toolchain.tmp/
 *.elf
 *.hex
 *.map
+
+# Gen3: local reference images and analysis artifacts
+/gen3/reference/
+/gen3/analysis/
+/gen3/build/
