@@ -17,20 +17,20 @@ UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
 
 /* Supervision state */
-static uint8_t zc_led = 1;
+static uint8_t led_zc = 1;
 static int32_t sync_startup = 3000;
 static int32_t sync_timer = 1000;
-int32_t startup_delay = 6000;
+int32_t warmup_delay = 6000;
 
 static uint32_t last_tick;
-static uint8_t sync_off;
-static int32_t sync_measure;
-static bool protection_latch;
-static uint8_t overtemp;
+static uint8_t mains_off;
+static int32_t mains_period;
+static bool prot_latch;
+static uint8_t prot_overtemp;
 static uint32_t pulse_timer;
 static uint8_t sync_lost_flag;
 static uint8_t sync_seen;
-static int32_t ms_phase;
+static int32_t tick_phase;
 
 void SystemClock_Config(void);
 
@@ -47,18 +47,18 @@ void supervision_tick(uint32_t dt)
 
   phase_monitor();
   temp = ntc_temperature();
-  if (overtemp) {
+  if (prot_overtemp) {
     if (temp < 97.0f)
-      overtemp = 0;
+      prot_overtemp = 0;
   } else if (temp > 103.0f) {
-    overtemp = 1;
+    prot_overtemp = 1;
   }
-  if (overtemp)
+  if (prot_overtemp)
     PROTECTION_OFF();
 
   if (HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_14) == GPIO_PIN_RESET)
-    protection_latch = 1;
-  if (protection_latch)
+    prot_latch = 1;
+  if (prot_latch)
     PROTECTION_OFF();
 
   if (pulse_timer != 0) {
@@ -66,15 +66,15 @@ void supervision_tick(uint32_t dt)
     while (n--) {
       if (--pulse_timer == 0) {
         HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_15);
-        protection_latch = 0;
+        prot_latch = 0;
         break;
       }
     }
   }
 
   watchdog_tick(dt);
-  if (startup_delay != 0)
-    startup_delay--;
+  if (warmup_delay != 0)
+    warmup_delay--;
   dimmer_control_tick();
 
   if (!zero_cross_present()) {
@@ -90,28 +90,28 @@ void supervision_tick(uint32_t dt)
     sync_seen = 0;
     sync_lost_flag = 0;
     sync_startup = 3000;
-    sync_measure = 0;
+    mains_period = 0;
     sync_timer = 1000;
-    sync_off = 0;
+    mains_off = 0;
   } else if (zero_cross_present()) {
     if (sync_timer != 0) {
       sync_timer--;
-    } else if (sync_off) {
+    } else if (mains_off) {
       debug_print("SyncOn:");
-      dimmer_set_level(0, sync_measure);
-      sync_off = 0;
+      dimmer_set_level(0, mains_period);
+      mains_off = 0;
     }
   } else if (sync_seen) {
     if (sync_timer > 500) {
       sync_timer = 1000;
       int32_t level = dimmer_measure();
-      uint8_t was_off = sync_off;
-      sync_measure = level;
+      uint8_t was_off = mains_off;
+      mains_period = level;
       if (!was_off && level > 400) {
         debug_print("SyncOff:");
         dimmer_set_level(0, 400);
         sync_timer = 1000;
-        sync_off = 1;
+        mains_off = 1;
       }
     } else {
       sync_timer++;
@@ -119,9 +119,9 @@ void supervision_tick(uint32_t dt)
   }
 
   dimmer_slow_tick();
-  ms_phase += dt;
-  if (ms_phase >= 1000 || ms_phase <= -1000)
-    ms_phase %= 1000;
+  tick_phase += dt;
+  if (tick_phase >= 1000 || tick_phase <= -1000)
+    tick_phase %= 1000;
 }
 
 void mode_apply(config_flags_t flags)
@@ -175,19 +175,19 @@ void config_reapply_mode(void)
 
 uint8_t overtemp_active(void)
 {
-  return overtemp;
+  return prot_overtemp;
 }
 
 bool protection_latched(void)
 {
   if (pulse_timer != 0)
     return false;
-  return protection_latch;
+  return prot_latch;
 }
 
 bool protection_active(void)
 {
-  return overtemp || protection_latched();
+  return prot_overtemp || protection_latched();
 }
 
 bool dimmer_test_active(void)
@@ -204,7 +204,7 @@ void pc15_pulse_start(void)
 {
   HAL_GPIO_WritePin(GPIOC, GPIO_PIN_15, GPIO_PIN_SET);
   pulse_timer = 25;
-  protection_latch = 0;
+  prot_latch = 0;
 }
 
 void sync_lost_clear(void)
@@ -559,9 +559,9 @@ int main(void)
     uint8_t zc = zero_cross_present();
     uint32_t now;
 
-    if (zc_led != zc) {
+    if (led_zc != zc) {
       HAL_GPIO_WritePin(GPIOA, GPIO_PIN_8, zc);
-      zc_led = zc;
+      led_zc = zc;
     }
     uart_cmd_poll();
     now = HAL_GetTick();

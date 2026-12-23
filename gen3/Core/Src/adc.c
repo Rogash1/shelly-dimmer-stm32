@@ -59,19 +59,19 @@ static const float sine_deg[91] = {
   0.999391f, 0.999848f, 1.0f,
 };
 
-static int32_t vrms = 230;
+static int32_t mains_vrms = 230;
 static int32_t recal_timer = 6000;
-static float recal_temp = -273.0f;
+static float recal_tref = -273.0f;
 
-static uint32_t vref_cal;
+static uint32_t adc_cal;
 static ADC_HandleTypeDef *adc_handle;
-static uint32_t adc_dma[5];
+static uint32_t adc_samples[5];
 uint32_t adc_reserved;
-static adc_current_t cur;
-static adc_result_t res;
-static adc_avg_t avg_vbat;
-static adc_avg_t avg_ch7;
-static adc_avg_t avg_ch6;
+static adc_current_t cur_state;
+static adc_result_t res_state;
+static adc_avg_t supply_avg;
+static adc_avg_t temp_avg;
+static adc_avg_t vmon_avg;
 
 static void avg_push(adc_avg_t *a)
 {
@@ -88,8 +88,8 @@ static void adc_recalibrate(void)
 {
   if (++recal_timer > 5999) {
     float t = ntc_temperature();
-    if (recal_timer > 36000 || fabsf(recal_temp - t) > 5.0f) {
-      recal_temp = t;
+    if (recal_timer > 36000 || fabsf(recal_tref - t) > 5.0f) {
+      recal_tref = t;
       debug_print("ADC recal. %s, temp %.2f\r\n",
                   HAL_ADCEx_Calibration_Start(adc_handle) == HAL_OK ? "OK" : "FAIL", (double)t);
       recal_timer = 0;
@@ -100,8 +100,8 @@ static void adc_recalibrate(void)
 static void adc_conv_cplt(ADC_HandleTypeDef *hadc)
 {
   (void)hadc;
-  cur.sample = vref_cal * adc_dma[2] / adc_dma[3];
-  if (cur.count < 120) {
+  cur_state.sample = adc_cal * adc_samples[2] / adc_samples[3];
+  if (cur_state.count < 120) {
     int32_t period = phase_period();
     int32_t pos = phase_position();
     int32_t half = period / 2;
@@ -116,62 +116,62 @@ static void adc_conv_cplt(ADC_HandleTypeDef *hadc)
     if (angle < 0 || angle > 90)
       while (1) {
       }
-    d = cur.sample - cur.zero;
+    d = cur_state.sample - cur_state.zero;
     a = abs(d);
-    cur.abs_sum += a;
-    cur.weighted += (double)((float)a * sine_deg[angle]);
-    cur.count++;
-    limit = cur.max;
+    cur_state.abs_sum += a;
+    cur_state.weighted += (double)((float)a * sine_deg[angle]);
+    cur_state.count++;
+    limit = cur_state.max;
     if (d > limit)
-      cur.max = d;
-    limit = cur.min;
+      cur_state.max = d;
+    limit = cur_state.min;
     if (d < limit)
-      cur.min = d;
+      cur_state.min = d;
   }
-  avg_vbat.raw = vref_cal * adc_dma[4] / adc_dma[3];
-  avg_push(&avg_vbat);
-  avg_ch6.raw = vref_cal * adc_dma[0] / adc_dma[3];
-  avg_push(&avg_ch6);
-  avg_ch7.raw = vref_cal * adc_dma[1] / adc_dma[3];
-  avg_push(&avg_ch7);
+  supply_avg.raw = adc_cal * adc_samples[4] / adc_samples[3];
+  avg_push(&supply_avg);
+  vmon_avg.raw = adc_cal * adc_samples[0] / adc_samples[3];
+  avg_push(&vmon_avg);
+  temp_avg.raw = adc_cal * adc_samples[1] / adc_samples[3];
+  avg_push(&temp_avg);
 }
 
 void adc_reset(int channel)
 {
   if (channel == 0) {
-    cur.zero_countdown = 100;
-    cur.zero = 0;
-    cur.zero_sum = 0;
+    cur_state.zero_countdown = 100;
+    cur_state.zero = 0;
+    cur_state.zero_sum = 0;
     recal_timer = 6000;
-    recal_temp = -273.0f;
+    recal_tref = -273.0f;
   }
 }
 
 void adc_init(ADC_HandleTypeDef *hadc)
 {
-  vref_cal = VREFINT_CAL;
+  adc_cal = VREFINT_CAL;
   if (hadc != NULL) {
     adc_handle = hadc;
-    cur.zero_countdown = 100;
-    cur.zero = 0;
+    cur_state.zero_countdown = 100;
+    cur_state.zero = 0;
     if (HAL_ADC_RegisterCallback(hadc, HAL_ADC_CONVERSION_COMPLETE_CB_ID, adc_conv_cplt) != HAL_OK)
       Error_Handler();
     adc_recalibrate();
-    HAL_ADC_Start_DMA(hadc, adc_dma, 5);
+    HAL_ADC_Start_DMA(hadc, adc_samples, 5);
   }
 }
 
 float adc_supply_peak(void)
 {
-  return (float)avg_ch6.avg * 3.0f * 223.0f / 4095.0f;
+  return (float)vmon_avg.avg * 3.0f * 223.0f / 4095.0f;
 }
 
 int32_t adc_supply_rms(void)
 {
   if (dimmer_output_active() && dimmer_is_on(0))
-    return vrms;
-  vrms = (int32_t)(adc_supply_peak() / 1.414214f);
-  return vrms;
+    return mains_vrms;
+  mains_vrms = (int32_t)(adc_supply_peak() / 1.414214f);
+  return mains_vrms;
 }
 
 void adc_process(void)
@@ -182,94 +182,94 @@ void adc_process(void)
   HAL_NVIC_DisableIRQ(DMA1_Channel1_IRQn);
   adc_recalibrate();
 
-  n = cur.count;
+  n = cur_state.count;
   if (n != 0) {
     int32_t abs_avg;
     uint32_t offset;
 
-    abs_avg = cur.abs_sum / n;
-    cur.abs_avg = abs_avg;
-    res.value = (int32_t)(cur.weighted * 10.0 / (double)n);
-    offset = (-cur.min > cur.max) ? 25 : 5;
-    res.value_hist[res.index] = res.value - offset;
-    res.abs_hist[res.index] = abs_avg - (offset >> 1);
-    if (++res.index >= 20) {
+    abs_avg = cur_state.abs_sum / n;
+    cur_state.abs_avg = abs_avg;
+    res_state.value = (int32_t)(cur_state.weighted * 10.0 / (double)n);
+    offset = (-cur_state.min > cur_state.max) ? 25 : 5;
+    res_state.value_hist[res_state.index] = res_state.value - offset;
+    res_state.abs_hist[res_state.index] = abs_avg - (offset >> 1);
+    if (++res_state.index >= 20) {
       int32_t sum;
       int32_t i;
       int32_t mean;
 
-      res.index = 0;
+      res_state.index = 0;
       sum = 0;
       for (i = 0; i < 20; i++)
-        sum += res.value_hist[i];
+        sum += res_state.value_hist[i];
       mean = sum / 20;
       if (mean < 0)
         mean = 0;
-      res.power = mean * adc_supply_rms() / 235;
+      res_state.power = mean * adc_supply_rms() / 235;
 
       sum = 0;
       for (i = 0; i < 20; i++)
-        sum += res.abs_hist[i];
+        sum += res_state.abs_hist[i];
       mean = sum / 20;
       if (mean < 0)
         mean = 0;
-      res.current = mean * 235 / 100;
+      res_state.current = mean * 235 / 100;
     }
-    cur.abs_sum = 0;
-    cur.count = 0;
-    cur.weighted = 0.0;
-    cur.max = -4095;
-    cur.min = 4095;
+    cur_state.abs_sum = 0;
+    cur_state.count = 0;
+    cur_state.weighted = 0.0;
+    cur_state.max = -4095;
+    cur_state.min = 4095;
   }
 
-  if (cur.zero_countdown != 0) {
-    int32_t c = --cur.zero_countdown;
+  if (cur_state.zero_countdown != 0) {
+    int32_t c = --cur_state.zero_countdown;
     if (c < 20) {
-      cur.zero_sum += cur.abs_avg;
+      cur_state.zero_sum += cur_state.abs_avg;
       if (c == 0) {
-        int32_t z = cur.zero_sum / 20;
+        int32_t z = cur_state.zero_sum / 20;
         int ok = 0;
         if (z >= 1500 && z <= 3000) {
-          cur.zero = z;
+          cur_state.zero = z;
           ok = 1;
         }
-        cur.zero_sum = 0;
-        debug_print("New zero val is %d,%s in range\r\n", cur.zero, ok ? "" : " not");
+        cur_state.zero_sum = 0;
+        debug_print("New zero val is %d,%s in range\r\n", cur_state.zero, ok ? "" : " not");
       }
     }
   }
 
   HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
-  HAL_ADC_Start_DMA(adc_handle, adc_dma, 5);
+  HAL_ADC_Start_DMA(adc_handle, adc_samples, 5);
 }
 
 int32_t adc_current(int channel)
 {
-  if (channel == 0 && cur.zero != 0)
-    return res.current;
+  if (channel == 0 && cur_state.zero != 0)
+    return res_state.current;
   return 0;
 }
 
 int32_t adc_power(int channel)
 {
-  if (channel == 0 && cur.zero != 0)
-    return res.power;
+  if (channel == 0 && cur_state.zero != 0)
+    return res_state.power;
   return 0;
 }
 
 int32_t adc_ch7_avg(void)
 {
-  return avg_ch7.avg;
+  return temp_avg.avg;
 }
 
 float adc_vbat(void)
 {
-  return (float)(avg_vbat.avg * 3) * 3.0f / 4095.0f;
+  return (float)(supply_avg.avg * 3) * 3.0f / 4095.0f;
 }
 
 int32_t adc_ntc_raw(void)
 {
-  if (avg_ch6.raw < 490)
-    return (int32_t)(489.68609865470853 - (double)avg_ch6.raw);
+  if (vmon_avg.raw < 490)
+    return (int32_t)(489.68609865470853 - (double)vmon_avg.raw);
   return 0;
 }
