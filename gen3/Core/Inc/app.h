@@ -89,16 +89,19 @@ void dimmer_control_tick(void);
 uint8_t dimmer_level_fault(int channel);
 uint8_t dimmer_sync_fault(int channel);
 
-/* output control (group A) */
+/* output control (output.c) */
 calib_points_t *config_points(int channel);
-void dimmer_set_ramp(int channel, int rate);
+uint8_t dimmer_is_on(int channel);
+int dimmer_set_level(int channel, int level);
+void dimmer_set_ramp(int channel, int ms);
+void dimmer_set_gamma(int channel, float gamma);
+int dimmer_command(int channel, int level);
+int dimmer_measure();  /* (int channel); called without argument in main.c */
 int dimmer_probe_level(int channel);
+int dimmer_get_level(int channel);
 uint8_t dimmer_busy(int channel);
-bool dimmer_is_on(int channel);
-void dimmer_set_level(int channel, int level);
-int dimmer_measure(void);
+int dimmer_output_active(void);
 void dimmer_slow_tick(void);
-bool dimmer_output_active(void);
 
 /* ADC / mains measurement (adc.c) */
 void adc_reset(int channel);
@@ -120,6 +123,9 @@ void phase_init(TIM_HandleTypeDef *htim_phase, TIM_HandleTypeDef *htim_free,
 void phase_set_mode(int mode);
 int32_t phase_position(void);
 int32_t phase_period(void);
+void phase_set_level(int channel, int value);
+int phase_get_level(int channel);
+int phase_max_delay(void);
 void phase_overload_clear(void);
 uint8_t phase_overload(void);
 bool phase_ready(void);
