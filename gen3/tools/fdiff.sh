@@ -14,10 +14,12 @@ arm-none-eabi-ar rc "$t/a.a" "$t/o.o"
 python3 ../tools/libmatch.py reference/lpsu_eu.bin "$t/a.a" --expect analysis/targets.tsv --only o.o \
   | awk -F'\t' -v f="$fn" '{n=split($4,a,","); for(i=1;i<=n;i++) if(a[i]==f) print $3"\t"$5" bytes\t"$7"\t"$8}'
 ref=$(awk -F'\t' -v f="$fn" '$3==f{print $1}' analysis/targets.tsv)
-size=$(arm-none-eabi-objdump -h "$t/o.o" | awk -v s=".text.$fn" '$2==s{print strtonum("0x"$3)}')
+sec=.text.$fn
+arm-none-eabi-objdump -h "$t/o.o" | awk '{print $2}' | grep -qx "$sec" || sec=.text.startup.$fn
+size=$(arm-none-eabi-objdump -h "$t/o.o" | awk -v s="$sec" '$2==s{print strtonum("0x"$3)}')
 [ -n "$size" ] || { echo "no section .text.$fn"; exit 1; }
 arm-none-eabi-objdump -D -b binary -marm -Mforce-thumb --adjust-vma=0x08000000 --start-address=0x$ref \
   --stop-address=$(printf '0x%x' $((0x$ref + size))) reference/lpsu_eu.bin \
   | tail -n +8 | cut -f2- | sed -E 's/;.*//; s/<[^>]*>//; s/[[:space:]]+$//' > "$t/r.s"
-arm-none-eabi-objdump -d -j ".text.$fn" "$t/o.o" | tail -n +7 | cut -f2- | sed -E 's/;.*//; s/<[^>]*>//; s/[[:space:]]+$//' > "$t/o.s"
+arm-none-eabi-objdump -d -j "$sec" "$t/o.o" | tail -n +7 | cut -f2- | sed -E 's/;.*//; s/<[^>]*>//; s/[[:space:]]+$//' > "$t/o.s"
 [ -n "${QUIET:-}" ] || diff -y -W 120 "$t/r.s" "$t/o.s" | ${PAGER_CMD:-cat}
