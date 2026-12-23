@@ -259,7 +259,7 @@ void dimmer_control_tick(void)
       dim.table[0] = 0;
       dim.table[1] = 0;
       pt = dim.table;
-      for (i = 0; ; pt++) {
+      for (i = 0; i < CAL_POINTS; pt++) {
         debug_print(",%d", *pt);
         if (++i == CAL_POINTS)
           break;
@@ -346,12 +346,12 @@ void dimmer_control_tick(void)
     debug_print("Ch%d Calib DONE: wir %s, max %d\r\n", 0,
                 dim.wiring ? "l-o" : "l-n", dim.max_level);
     hdr = config_get();
+    dim.uncalibrated = 0;
     hdr.flags.raw = ((dim.wiring << 1 | dim.mode_ok | dim.mode_b2 << 2 |
                       dim.grid_220v << 18) & 0x60007) |
                     (hdr.flags.raw & 0xfff9fff8);
     v = dim.max_level;
     hdr.word1.raw = (uint16_t)hdr.word1.raw | (v << 16);
-    dim.uncalibrated = 0;
     config_set(hdr);
     dim.delay = 4000;
     dim.state = 0;

@@ -70,7 +70,7 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
   const uint8_t *p, *end;
   uint8_t c, cs, cmd, ch;
   uint8_t *out;
-  uint32_t n;
+  int n;
   int a, b, v;
   uint16_t u;
 
@@ -202,10 +202,10 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         break;
       case 0x64:
         out[4] = 0;
-        v = (uint16_t)__REV16(__UNALIGNED_UINT16_READ(&rx.buf[4]));
-        stes_set_param(v);
-        out[5] = v >> 8;
-        out[6] = v;
+        u = __REV16(rx.buf[4] | rx.buf[5] << 8);
+        stes_set_param(u);
+        out[5] = u >> 8;
+        out[6] = u;
         n = 3;
         break;
       case 0x65:
@@ -243,9 +243,9 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         break;
       }
       out[3] |= 0x80;
-      out[2] = n + 1;
-      out[n + 4] = proto_checksum(&out[3], n + 1);
-      n += *tx_len + 5;
+      out[2] = ++n;
+      out[n + 3] = proto_checksum(&out[3], n);
+      n += *tx_len + 4;
       if (n <= PROTO_MAX_TX)
         *tx_len = n;
       proto_reset();
