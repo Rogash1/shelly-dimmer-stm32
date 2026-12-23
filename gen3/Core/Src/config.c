@@ -64,7 +64,7 @@ static bool config_write(void)
   return false;
 }
 
-static void config_defaults(void)
+void config_defaults(void)
 {
   memset(&cfg, 0, sizeof(cfg));
   cfg.hdr.flags.mode = 7;

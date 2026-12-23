@@ -20,4 +20,5 @@ toolchain.tmp/
 /gen3/reference/
 /gen3/analysis/
 /gen3/build/
+/gen3/build-crt/
 /gen3/toolchain

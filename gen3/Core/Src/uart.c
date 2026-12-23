@@ -4,7 +4,7 @@
  * transmit path sends queued chunks with HAL_UART_Transmit_IT.  debug_print()
  * is compiled out in this firmware, so nothing is ever queued.
  * USART2 (57600 Bd) carries the host protocol (stes.c): frames are received
- * with ReceiveToIdle DMA and answered from uart_cmd_poll().
+ * with ReceiveToIdle (interrupt mode) and answered from uart_cmd_poll().
  */
 #include "main.h"
 #include "app.h"
@@ -120,10 +120,10 @@ void uart_cmd_poll(void)
     dbg_rx_len = 0;
     dbg_done = 0;
     HAL_NVIC_EnableIRQ(USART1_IRQn);
-    if (HAL_UARTEx_ReceiveToIdle_DMA(huart_dbg, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
+    if (HAL_UARTEx_ReceiveToIdle_IT(huart_dbg, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
     {
       HAL_UART_AbortReceive_IT(huart_dbg);
-      if (HAL_UARTEx_ReceiveToIdle_DMA(huart_dbg, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
+      if (HAL_UARTEx_ReceiveToIdle_IT(huart_dbg, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
         while (1)
           ;
     }
@@ -144,10 +144,10 @@ void uart_cmd_poll(void)
       proto_rx(rxbuf_host, (uint16_t)len, txbuf_host, &tx_len);
       HAL_UART_Transmit_IT(huart_host, txbuf_host, tx_len);
     }
-    if (HAL_UARTEx_ReceiveToIdle_DMA(huart_host, rxbuf_host, sizeof(rxbuf_host)) != HAL_OK)
+    if (HAL_UARTEx_ReceiveToIdle_IT(huart_host, rxbuf_host, sizeof(rxbuf_host)) != HAL_OK)
     {
       HAL_UART_AbortReceive_IT(huart_host);
-      if (HAL_UARTEx_ReceiveToIdle_DMA(huart_host, rxbuf_host, sizeof(rxbuf_host)) != HAL_OK)
+      if (HAL_UARTEx_ReceiveToIdle_IT(huart_host, rxbuf_host, sizeof(rxbuf_host)) != HAL_OK)
         while (1)
           ;
     }
@@ -158,10 +158,10 @@ void uart_cmd_poll(void)
 void uart_debug_init(UART_HandleTypeDef *huart)
 {
   huart_dbg = huart;
-  if (HAL_UARTEx_ReceiveToIdle_DMA(huart, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
+  if (HAL_UARTEx_ReceiveToIdle_IT(huart, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
   {
     HAL_UART_AbortReceive_IT(huart_dbg);
-    if (HAL_UARTEx_ReceiveToIdle_DMA(huart_dbg, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
+    if (HAL_UARTEx_ReceiveToIdle_IT(huart_dbg, rxbuf_dbg, sizeof(rxbuf_dbg)) != HAL_OK)
       while (1)
         ;
   }
@@ -172,6 +172,6 @@ void uart_cmd_init(UART_HandleTypeDef *huart)
   huart_host = huart;
   /* The reference starts the first host reception in the console buffer
    * (with the host frame size); later receptions use rxbuf_host. */
-  HAL_UARTEx_ReceiveToIdle_DMA(huart, rxbuf_dbg, sizeof(rxbuf_host));
+  HAL_UARTEx_ReceiveToIdle_IT(huart, rxbuf_dbg, sizeof(rxbuf_host));
   proto_enable();
 }

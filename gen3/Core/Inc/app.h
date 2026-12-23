@@ -78,6 +78,7 @@ void sync_lost_clear(void);
 config_header_t config_get(void);
 int config_set(config_header_t header);
 void config_init(CRC_HandleTypeDef *hcrc);
+void config_defaults(void);
 void config_load_flags(void);
 void calibration_init(int channel, uint16_t value, uint8_t enable);
 

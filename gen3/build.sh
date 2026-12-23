@@ -5,7 +5,17 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export LC_ALL=C
 variant=${1:-eu}
+# Toolchain: GNU Tools for STM32 10.3-2021.10 (GCC 10.3.1).
+# CRT_DIR=<dir> takes the startup objects (crt0.o, crtbegin.o, crtend.o) from
+# <dir>/thumb/v6-m/nofp instead of the toolchain.  The original image carries a
+# crtbegin with the transactional-memory clone hooks and a crt0 whose atexit
+# reference is strong (it decides newlib's archive pull order); GNU Tools for
+# STM32 ships neither.  tools/fetch-crt.sh extracts the matching objects from
+# the Ubuntu 22.04 gcc-arm-none-eabi/libnewlib-arm-none-eabi packages
+# (see docs/TOOLCHAIN.md).
 export PATH="$PWD/toolchain/bin:$PATH"
+crt=()
+[ -n "${CRT_DIR:-}" ] && crt=(-B"$CRT_DIR/")
 cc=arm-none-eabi-gcc
 test "$("$cc" -dumpfullversion)" = 10.3.1
 build=$(mktemp -d "$PWD/.tmp-build.XXXXXXXX")
@@ -40,7 +50,7 @@ for f in "${sources[@]}"; do
     "$cc" "${opts[@]}" $(src_flags "$f") -c "$f" -o "$obj"
     objects+=("$obj")
 done
-"$cc" "${arch[@]}" -T STM32G051C8TX_FLASH.ld --specs=nosys.specs -Wl,-Map="$build/firmware.map" -Wl,--gc-sections -static --specs=nano.specs \
+"$cc" "${arch[@]}" "${crt[@]}" -T STM32G051C8TX_FLASH.ld --specs=nosys.specs -Wl,-Map="$build/firmware.map" -Wl,--gc-sections -static --specs=nano.specs \
   -u _printf_float "${objects[@]}" -Wl,--start-group -lc -lm -Wl,--end-group -o "$build/firmware.elf"
 mkdir -p build
 arm-none-eabi-objcopy -O binary "$build/firmware.elf" "build/firmware_$variant.bin"
