@@ -21,14 +21,18 @@ image:
 | Toolchain | GNU Arm Embedded 10-2020-q4-major (GCC 10.2.1), newlib-nano |
 | Libraries | STM32CubeF0 HAL 1.7.3, CMSIS Device F0 2.3.4, CMSIS Core 5.4.0 |
 
-**The reconstructed sources (`Core/`), the analysis artifacts and the original
-image are not published here.**  The original firmware is copyrighted by Shelly
-/ Allterco Robotics, and no licence that permits redistributing it, or a source
-form that compiles to it, is known.  These files stay private until
-redistribution rights are established.  This repository contains everything
-that can be redistributed: the build system, the conventional linker script,
-the unmodified ST/Arm libraries, the verification tools, the protocol
-documentation and the ESPHome component.
+**What is published.**  A file- and function-level licensing audit
+([docs/SOURCE_PROVENANCE.md](docs/SOURCE_PROVENANCE.md),
+[docs/LICENSE_ANALYSIS.md](docs/LICENSE_ANALYSIS.md)) found that 72.8 % of
+the image is third-party library code (ST HAL, CMSIS, GCC runtime, newlib) and
+5.1 % is project code without Shelly-specific logic; both are published or
+obtainable.  The remaining **22.0 %** (66 functions and their data) reproduces
+Shelly's application logic.  The firmware is copyrighted by Shelly / Allterco
+Robotics, and no redistribution permission is established, so that code, the
+analysis artifacts and every firmware image stay private.  **The complete
+firmware cannot be built from this repository.**  The published application
+functions are verified byte for byte against the official Shelly download by
+`tools/verify_cleared.sh`.
 
 > **Safety.**  The device switches mains voltage.  An identical image does not
 > prove that firmware is electrically or functionally safe.  Do not flash any
@@ -38,7 +42,9 @@ documentation and the ESPHome component.
 ## Layout
 ```
 STM32F051X8_FLASH.ld   conventional STM32CubeIDE-style linker script
-build.sh               build script (expects the sources in Core/, not included)
+Core/                  cleared part of the reconstruction: CubeMX-style init,
+                       interrupt handlers, MSP, _sbrk, HAL configuration
+build.sh               build script (needs the withheld Core/ files)
 run.sh                 build + comparison + host tests
 vendor/                unmodified ST HAL 1.7.3 / CMSIS (with their licence files)
 tools/                 toolchain download, byte and per-function comparison tools
@@ -71,9 +77,10 @@ the image.  Nothing from Shelly is redistributed by this repository.
 bash tools/get_toolchain.sh         # download + verify GNU Arm 10-2020-q4 into toolchain/
 python3 tools/check.py --strict     # byte comparison of build/firmware.bin with reference/
 bash tools/funcstate.sh             # per-function comparison against the reference
+bash tools/verify_cleared.sh        # published Core/ functions vs the official image (downloads it)
 ```
 `build.sh`, `run.sh`, `tools/clean_test.sh` and `tools/make_release.sh` need the
-reconstructed sources and therefore only work in the private tree.
+withheld Shelly-specific sources and therefore only work in the private tree.
 
 ## ESPHome
 The submodule [`esphome-shelly-dimmer`](esphome-shelly-dimmer/)
@@ -95,9 +102,13 @@ the component's changelog).  See its README.
 * [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md): toolchain identification and provenance.
 * [docs/VERIFICATION.md](docs/VERIFICATION.md): verification report of the
   reconstruction (run on the private tree).
+* [docs/SOURCE_PROVENANCE.md](docs/SOURCE_PROVENANCE.md),
+  [docs/LICENSE_ANALYSIS.md](docs/LICENSE_ANALYSIS.md),
+  [docs/FUNCTION_LICENSING.tsv](docs/FUNCTION_LICENSING.tsv): licensing audit.
 * [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md): release notes.
 
 ## Licenses
 See [LICENSES.md](LICENSES.md).  Short version: the files written for this
-project are GPLv3 (see LICENSE, as in the original fork); `vendor/` keeps its
+project are GPLv3 (including the published `Core/` files;
+`stm32f0xx_hal_conf.h` keeps ST's BSD-3-Clause) (see LICENSE, as in the original fork); `vendor/` keeps its
 BSD-3-Clause / Apache-2.0 licences; the submodule keeps the ESPHome licence.

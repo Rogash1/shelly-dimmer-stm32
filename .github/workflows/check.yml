@@ -1,6 +1,10 @@
 name: check
-# The reconstructed sources are not part of this repository, so the firmware
-# cannot be built here.  This workflow checks the redistributable part.
+# The Shelly-specific part of the reconstruction is not in this repository,
+# so the complete firmware cannot be built here.  This workflow checks the
+# redistributable part and verifies the published application functions
+# against the official Shelly image.  The image is downloaded from Shelly
+# during the run, checked by SHA-256, used for comparison only and deleted;
+# no firmware binary is stored or uploaded as an artifact.
 on:
   push:
   pull_request:
@@ -16,9 +20,17 @@ jobs:
         run: python3 -m py_compile tools/*.py
       - name: Shell scripts parse
         run: for f in build.sh run.sh tools/*.sh; do bash -n "$f"; done
-      - name: No firmware images or private trees
+      - name: No withheld sources, analysis artifacts or firmware images
         run: |
-          test ! -e Core && test ! -e analysis && test ! -e reference && test ! -e results
+          for p in analysis reference results tests Core/Src/dimmer.c Core/Src/uart_protocol.c Core/Src/adc_measurement.c Core/Src/soft_timer.c; do
+            test ! -e "$p" || { echo "unexpected: $p"; exit 1; }
+          done
           ! git ls-files | grep -E '\.(bin|elf|hex|map|gbf|rea-snapshot)$'
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux
       - name: Toolchain download and checksums
         run: bash tools/get_toolchain.sh
+      - name: Published functions byte-identical to the official image
+        run: bash tools/verify_cleared.sh

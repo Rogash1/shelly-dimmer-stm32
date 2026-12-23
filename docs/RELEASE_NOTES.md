@@ -6,6 +6,12 @@ replacement firmware v51.x (kept at tag `v51.7`).
 ## Contents
 * Build system, conventional linker script and the unmodified ST HAL 1.7.3 /
   CMSIS libraries for the STM32F051 of the Shelly Dimmer 2.
+* The cleared part of the reconstructed source (32 functions: CubeMX-style
+  peripheral initialisation, interrupt handlers, MSP, `_sbrk`, HAL
+  configuration), verified byte for byte against the official image by
+  `tools/verify_cleared.sh`.
+* Licensing audit: docs/SOURCE_PROVENANCE.md, docs/LICENSE_ANALYSIS.md,
+  docs/FUNCTION_LICENSING.tsv.
 * Verification tools: toolchain download with checksums, strict byte
   comparison, per-function comparison.
 * Documentation of the stock UART protocol and of the toolchain identification.
@@ -13,8 +19,11 @@ replacement firmware v51.x (kept at tag `v51.7`).
   **v1.0.0** as submodule.
 
 ## Not included
-No firmware binary and no reconstructed source.  The reconstructed build is
-byte-identical to Shelly's proprietary image (38 528 bytes, SHA-256
+No firmware binary, and not the Shelly-specific part of the reconstructed
+source (66 functions and their data, 22.0 % of the image), so the complete
+firmware cannot be built from this release.  No redistribution permission is
+established for that part (docs/LICENSE_ANALYSIS.md).  The reconstructed build
+is byte-identical to Shelly's proprietary image (38 528 bytes, SHA-256
 `2857249f84ac13ff46057a69ed1945a5750514203aa101e9b0e666f986a128d5`), and no
 redistribution licence is known.  Obtain the official image from Shelly instead:
 

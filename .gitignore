@@ -8,7 +8,15 @@ toolchain.tmp/
 .cache/
 
 # Material without redistribution rights: never commit on public branches
-/Core/
+/Core/Src/dimmer.c
+/Core/Src/uart_protocol.c
+/Core/Src/adc_measurement.c
+/Core/Src/soft_timer.c
+/Core/Inc/dimmer.h
+/Core/Inc/uart_protocol.h
+/Core/Inc/adc_measurement.h
+/Core/Inc/soft_timer.h
+/tests/
 /analysis/
 /reference/
 /results/

@@ -14,6 +14,7 @@ LICENSES.md), so the commands below cannot be repeated from `main` alone.
 | Strict check | `python3 tools/check.py --strict` | exit 0; 38 528 of 38 528 bytes at the same offsets |
 | Clean build | `bash tools/clean_test.sh` | PASS: identical image built from `Core/`, `vendor/`, `toolchain/` (from `tools/get_toolchain.sh`), linker script and `build.sh` only |
 | Per-function comparison | `bash tools/funcstate.sh` | 226 sections EXACT (36 874 bytes).  The 10 PART rows are matcher artefacts: 8 weak 2-byte HAL defaults and the startup `Default_Handler` alias group, all overridden by strong definitions, plus the unlinked libc_nano copy of `scalbn`.  The image bytes at those addresses are identical. |
+| Published functions (public tree) | `bash tools/verify_cleared.sh` (official image downloaded from Shelly) | PASS: 32 of 32 published `Core/` functions byte-identical at their reference addresses |
 | Host unit tests | `python3 tests/host.py` (-O0 and -O2, `-Wall -Wextra -Werror`) | PASS: uart_rx_reset, uart_rx_byte, software_timer_ready, calibration_max, adc_max, adc_mean, adc_accumulate, dimmer_set, fade_clear, fade_update |
 | Earlier baseline (V8) unchanged | `sha256sum -c SHA256SUMS.txt` in the V8 tree | all files OK |
 | V9/V10 milestones preserved | tags `v9-byte-identical`, `v10-clean-byte-identical` and bundle backups (private project repository) | present |
