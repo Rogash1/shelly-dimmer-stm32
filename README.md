@@ -36,9 +36,7 @@ from the rights holder is known.  A licensing audit
 image: 72.8 % third-party library code, 5.1 % project code without
 Shelly-specific logic, and 22.0 % (66 functions and their data) reconstructed
 Shelly-specific application logic whose redistribution rights are
-**unresolved**.  The repository owner decided to publish the complete
-reconstruction nevertheless.  The GNU GPL version 3 of this project covers only
-this project's own contribution; it cannot grant rights that belong to Shelly.
+**unresolved**.
 
 Not included: the original image, any firmware binary built from these sources
 (they are identical to the original), and the Ghidra / REA analysis projects.
