@@ -60,9 +60,19 @@ bool dimmer_is_on(int channel);
 void dimmer_set_level(int channel, int level);
 int dimmer_measure(void);
 void dimmer_slow_tick(void);
+bool dimmer_output_active(void);
 
-/* ADC / temperature */
+/* ADC / mains measurement (adc.c) */
+void adc_reset(int channel);
 void adc_init(ADC_HandleTypeDef *hadc);
+float adc_supply_peak(void);
+int32_t adc_supply_rms(void);
+void adc_process(void);
+int32_t adc_current(int channel);
+int32_t adc_power(int channel);
+int32_t adc_ch7_avg(void);
+float adc_vbat(void);
+int32_t adc_ntc_raw(void);
 void ntc_update(void);
 float ntc_temperature(void);
 
@@ -70,6 +80,8 @@ float ntc_temperature(void);
 void phase_init(TIM_HandleTypeDef *htim_phase, TIM_HandleTypeDef *htim_free,
                 COMP_HandleTypeDef *hcomp_a, COMP_HandleTypeDef *hcomp_b);
 void phase_set_mode(int mode);
+int32_t phase_position(void);
+int32_t phase_period(void);
 int phase_edge_trailing(void);
 void phase_toggle_edge(void);
 bool zero_cross_present(void);
