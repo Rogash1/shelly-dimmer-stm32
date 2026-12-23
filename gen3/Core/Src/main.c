@@ -138,18 +138,17 @@ void mode_apply(config_flags_t flags)
     if (!phase_edge_trailing()) {
       phase_toggle_edge();
       debug_print("is activated! ");
-    } else {
-      debug_print("is already set! ");
+      return;
     }
   } else {
     debug_print("l-n ");
     if (phase_edge_trailing()) {
       phase_toggle_edge();
       debug_print("is activated! ");
-    } else {
-      debug_print("is already set! ");
+      return;
     }
   }
+  debug_print("is already set! ");
 }
 
 uint16_t config_get_param(void)
