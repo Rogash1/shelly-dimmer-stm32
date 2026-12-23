@@ -3,9 +3,11 @@
 All checks run offline on the development machine (WSL2, Linux).  No device
 access, no flashing, no hardware tests.
 
-The checks ran on the private tree, which also holds `Core/`, `reference/`
-and the host tests.  Those files are not part of this repository (see
-LICENSES.md), so the commands below cannot be repeated from `main` alone.
+The comparison reference (`reference/`) is not part of the repository; a
+fresh checkout downloads it from Shelly (README.md).  `tools/check.py`
+runs its extended per-function report only when the local analysis artifacts
+are present; without them it does the whole-image byte comparison, with the
+same `--strict` semantics.
 
 | Check | Command | Result |
 |---|---|---|

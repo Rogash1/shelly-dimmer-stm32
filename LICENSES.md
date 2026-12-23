@@ -3,7 +3,9 @@
 | Path | Origin | License |
 |---|---|---|
 | `tools/`, `build.sh`, `run.sh`, `STM32F051X8_FLASH.ld`, `docs/` | written for this project | GPLv3, see [LICENSE](LICENSE) |
-| `Core/Src/stm32f0xx_it.c`, `Core/Src/stm32f0xx_hal_msp.c`, `Core/Src/sysmem.c`, `Core/Src/main.c` and `Core/Inc/main.h` (public partial versions) | written for this project, STM32CubeMX conventions; cleared by the audit in docs/LICENSE_ANALYSIS.md | GPLv3, see [LICENSE](LICENSE) |
+| `tests/` | written for this project | GPLv3, see [LICENSE](LICENSE) |
+| `Core/Src/stm32f0xx_it.c`, `Core/Src/stm32f0xx_hal_msp.c`, `Core/Src/sysmem.c` | written for this project, STM32CubeMX conventions; no Shelly-specific logic (docs/LICENSE_ANALYSIS.md, 3.2) | GPLv3, see [LICENSE](LICENSE) |
+| `Core/Src/{main,dimmer,uart_protocol,adc_measurement,soft_timer}.c`, `Core/Inc/{main,dimmer,uart_protocol,adc_measurement,soft_timer}.h` | **reverse-engineered** reconstruction of Shelly's stock STM32 firmware 1.14.0, written by hand from disassembly / decompiler output so that it compiles to the identical image | this project's contribution: GPLv3.  The reproduced program: © Shelly / Allterco Robotics, **no licence known, rights unresolved** (see below) |
 | `Core/Inc/stm32f0xx_hal_conf.h` | STMicroelectronics HAL 1.7.3 configuration template, configuration values changed | BSD-3-Clause (ST notice in the file) |
 | `vendor/stm32f0xx-hal-driver-1.7.3/` | STMicroelectronics, STM32CubeF0 HAL 1.7.3, unmodified | BSD-3-Clause (`License.md` in the directory) |
 | `vendor/cmsis-device-f0-2.3.4/` | STMicroelectronics, CMSIS Device F0 2.3.4, unmodified | package `License.md`: Apache-2.0; file headers: BSD-3-Clause (both kept, both permit redistribution) |
@@ -21,29 +23,28 @@ the libopencm3 submodule (LGPLv3).  The ST reference manuals and datasheets
 (PDF) that the original fork contained are not part of `main`:
 STMicroelectronics copyrights them, and they are available from st.com.
 
-## Not included: Shelly-specific code, analysis artifacts, firmware images
-A file- and function-level audit ([docs/SOURCE_PROVENANCE.md](docs/SOURCE_PROVENANCE.md),
+## Reverse-engineered application code: rights unresolved
+The application code in `Core/` was not written from Shelly's source code,
+which was never available.  It was written by hand from disassembly and
+decompiler output (Ghidra, REA) of the stock image and refined until the build
+is byte-identical to it.  It therefore reproduces Shelly's program.  A file-
+and function-level audit ([docs/SOURCE_PROVENANCE.md](docs/SOURCE_PROVENANCE.md),
 [docs/LICENSE_ANALYSIS.md](docs/LICENSE_ANALYSIS.md),
-[docs/FUNCTION_LICENSING.tsv](docs/FUNCTION_LICENSING.tsv)) separates the
-reconstruction into third-party library code, cleared project code and
-Shelly-specific code.  Of the 38 528-byte image, 72.8 % is library code with
-redistribution licences and 5.1 % is cleared project code; 22.0 % (66
-functions and their data) reproduces Shelly-specific application logic, for
-which no redistribution permission is established.  Not included:
+[docs/FUNCTION_LICENSING.tsv](docs/FUNCTION_LICENSING.tsv)) found: 72.8 % of
+the 38 528-byte image is third-party library code with redistribution
+licences, 5.1 % is project code without Shelly-specific logic, and 22.0 % (66
+functions and their data) is reconstructed Shelly-specific application logic
+for which **no redistribution permission is established**.  The repository
+owner decided on 2026-12-23 to publish the complete reconstruction
+nevertheless.  The GPLv3 of this project cannot grant rights that belong to
+Shelly / Allterco Robotics; LICENSE_ANALYSIS.md, section 6, states the
+permission that would resolve this.
 
-* `Core/Src/{dimmer,uart_protocol,adc_measurement,soft_timer}.c` and their
-  headers, and the withheld functions and state of `Core/Src/main.c`
-  (`main`, the HAL callbacks, `delay_service`, `MX_ADC_Init`);
-* `analysis/` (Ghidra project, REA snapshot, decompiler output), which contains
-  the image or machine translations of it;
-* the original image and every generated firmware binary (byte-identical to
-  the original);
-* host tests and records that test or describe the withheld code.
-
-The complete firmware therefore cannot be built from this repository.  The
-cleared functions can be checked against the official image with
-`tools/verify_cleared.sh`.  LICENSE_ANALYSIS.md, section 6, states the
-permission that Shelly / Allterco Robotics would have to grant for the rest.
+## Not included
+* the original image and every firmware binary built from `Core/`
+  (byte-identical to the original);
+* the Ghidra project, REA snapshot, decompiler export and instruction tables
+  (kept local; they contain the image or machine translations of it).
 
 A search for licence terms of Shelly's firmware (2026-12-23) found none that
 permit redistribution.

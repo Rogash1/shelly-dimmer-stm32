@@ -32,7 +32,7 @@ HAL release check under GCC 10.2.1: 1.7.3 gives the most exact functions of 1.7.
 
 ## Build settings (V10)
 - Compile (all C files): `-mcpu=cortex-m0 -mthumb -Og -g -DSTM32F051x8 -DUSE_HAL_DRIVER -ffunction-sections -fdata-sections`
-- Additionally for `Core/Src/dimmer.c` only: `-ftrack-macro-expansion=0` (the one remaining build-flag assumption of the reconstruction).
+- Additionally for `Core/Src/dimmer.c` only: `-ftrack-macro-expansion=0` (see docs/RECONSTRUCTION.md).
 - Link (STM32CubeIDE default form): `-T STM32F051X8_FLASH.ld --specs=nosys.specs --specs=nano.specs -Wl,--gc-sections -static -Wl,--start-group -lc -lm -Wl,--end-group`
 - Earlier builds (V9) also used `-fno-strict-aliasing`, `-fno-builtin-memset`, `-fno-ipa-cp`, `-nostartfiles`
   with explicit CRT objects and `-lm -lc -lgcc -lnosys`; none of these is needed for V10.

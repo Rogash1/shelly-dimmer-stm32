@@ -1,7 +1,7 @@
 # Host protocol of the stock STM32 firmware (SHDM-2 v1.14.0)
 
-Derived from the reconstructed source of the stock firmware (not published,
-see LICENSES.md).  The commands that the ESPHome component uses (version 0x01,
+Derived from the reconstructed source of the stock firmware
+(`Core/Src/uart_protocol.c`).  The commands that the ESPHome component uses (version 0x01,
 switch 0x02, poll 0x10, settings 0x20) were confirmed on one device with the
 factory firmware on 2026-12-23; the other commands have not been checked on a
 device.  The command numbers and payload layouts below are the ones this

@@ -182,7 +182,7 @@ def main():
         published = {
             ST_HAL: 'yes (vendor/)', CMSIS: 'yes (vendor/)',
             GCC_RT: 'no (toolchain download)', NEWLIB: 'no (toolchain download)',
-            INDEP: 'yes', SHELLY: 'no', UNRES: 'no'}[cat]
+            INDEP: 'yes', SHELLY: 'yes (owner decision 2026-12-23, rights unresolved)', UNRES: 'yes (owner decision 2026-12-23, rights unresolved)'}[cat]
         src = source if source.startswith('Core/') else source
         rows.append((addr, int(size), syms, obj, src, cat, LIC[cat], STATUS[cat], published, why))
     rows.sort()

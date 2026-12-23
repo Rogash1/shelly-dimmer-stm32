@@ -6,6 +6,13 @@ components, the analysis artifacts and the documentation of this repository.
 Evidence and per-file results: [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md),
 [FUNCTION_LICENSING.tsv](FUNCTION_LICENSING.tsv).
 
+> **Owner's decision (2026-12-23).**  Having reviewed this assessment and its
+> open questions, the repository owner decided to publish the complete
+> reconstruction, including the code assessed in section 3.3 and 3.4 as not
+> cleared.  This document is kept unchanged as the record of the assessment;
+> statements below that such code "stays private" describe the audit's
+> recommendation, not the current repository content.
+
 > **Not legal advice.**  This is a technical and legal assessment prepared for
 > the repository owner.  It is not a licence, it does not bind any court, and it
 > does not establish complete legal clearance.  Where the result is

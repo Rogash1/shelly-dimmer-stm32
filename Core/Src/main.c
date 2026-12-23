@@ -1,31 +1,71 @@
 /**
  * @file    main.c
- * @brief   PUBLIC PARTIAL SOURCE.  Peripheral initialisation of the Shelly
- *          Dimmer 2 STM32F051 co-processor (STM32CubeMX conventions).
+ * @brief   Shelly Dimmer 2 STM32F051 co-processor: peripheral setup, interrupt
+ *          callbacks and the cooperative main loop.
  *
- * This file contains only the functions of the reconstructed main.c whose
- * redistribution is cleared (docs/FUNCTION_LICENSING.tsv, status "cleared"):
- * CubeMX-pattern hardware configuration and trivial helpers.  The Shelly-
- * specific functions of the original main.c (main, HAL callbacks,
- * delay_service, MX_ADC_Init) and the application state are not published;
- * see docs/SOURCE_PROVENANCE.md.  This file alone does not build the firmware.
+ * Reconstructed from stock firmware v1.14.0 (stm_from_SHDM-2_v1.14.0.bin).
+ * The build reproduces that image byte for byte; see docs/RECONSTRUCTION.md.
  *
- * Each function below compiles to the same bytes as the corresponding
- * function of the stock image; tools/verify_cleared.sh checks this against
- * the official Shelly download.
- *
- * Hardware (board facts):
- *  - PB7 / PB2  zero-cross inputs (EXTI, both edges)
+ * Hardware overview (as configured below):
+ *  - PB7 / PB2  zero-cross inputs (EXTI, both edges); one is selected at start
  *  - PA11/PA12  gate outputs of the two power switches (active low)
+ *  - PA5 / PA7  ADC inputs (load current / mains voltage measurement)
  *  - USART1     115200 8N1 link to the ESP8266 host (PA9/PA10)
- *  - TIM14      1 kHz tick, TIM15 zero-cross debounce sampler,
- *    TIM2/TIM3  phase-cut compare timers, TIM16 auxiliary one-shot
+ *  - TIM14      1 kHz system tick (global_tick) via compare interrupt
+ *  - TIM15      zero-cross debounce sampler (10 us)
+ *  - TIM2/TIM3  phase-cut compare timers for PA12 / PA11
+ *  - TIM16      auxiliary one-shot (stop_timing)
  *
- * License: GNU GPL version 3, see LICENSE.
+ * NOTE: global variable names in this project are chosen so that they sort,
+ * per object file, in the original SRAM address order.  GCC emits
+ * -fdata-sections objects sorted by section name, so the names determine the
+ * RAM layout.  Do not rename them without re-checking the layout.
+ *
+ * ORIGIN: reverse-engineered.  Written by hand from disassembly and decompiler
+ * output (Ghidra, REA) of Shelly's stock STM32 firmware 1.14.0
+ * (stm_from_SHDM-2_v1.14.0.bin), without access to Shelly's source code, and
+ * refined until it compiles to the identical image.  The program it reproduces
+ * is copyrighted by Shelly / Allterco Robotics; no licence from the rights
+ * holder is known (docs/LICENSE_ANALYSIS.md).  The GNU GPL version 3 of this
+ * project applies only to this project's own contribution.
  */
 #include <string.h>
 #include "main.h"
+#include "dimmer.h"
+#include "uart_protocol.h"
+#include "adc_measurement.h"
 
+/* ---------------------------------------------------------------------------
+ * Initialised data (.data, SRAM 0x20000008..0x20000013)
+ * ------------------------------------------------------------------------- */
+
+/** Brightness change per relative-dimming step (command 0x20 may change it). */
+volatile int16_t ramp_step = 5;
+/** Reads the selected zero-cross input; switched to read_pb2 by auto detection. */
+GPIO_PinState (*volatile zero_cross_read)(void) = read_pb7;
+/** Debounce: equal TIM15 samples needed to accept a zero-cross edge. */
+volatile uint16_t zero_cross_threshold = 10;
+
+/* ---------------------------------------------------------------------------
+ * Zero-initialised data (.bss, SRAM 0x200000a0..0x2000038f)
+ * ------------------------------------------------------------------------- */
+
+volatile ZeroCrossInput active_input;        /**< selected zero-cross input */
+volatile PhaseCutTiming cut_timing;          /**< timing for the next half wave */
+volatile SoftwareTimer dim_ramp_timer;       /**< 50 ms relative-dimming tick */
+volatile SoftwareTimer dim_step_timer;       /**< 20 ms fade tick */
+volatile SoftwareTimer dim_supervision_timer;/**< 4 s mains frequency check */
+uint16_t drive_mode;                         /**< 1 = leading, 2 = trailing edge */
+volatile uint16_t fade_ramp_direction;       /**< relative dimming: 0 off, 1 up, 2 down */
+FadeContext fade_state;                      /**< active fade (command 0x03) */
+volatile uint8_t firmware_ready;             /**< set when start-up completed */
+volatile uint16_t floor_level;               /**< relative dimming lower limit */
+int16_t gate_level;                          /**< current brightness 0..1000 */
+volatile uint16_t gate_target;               /**< relative dimming end level */
+volatile uint16_t global_tick;               /**< 1 kHz tick */
+volatile uint16_t grid_edge_count;           /**< qualified edges in last 2 s window */
+volatile uint8_t grid_edge_counting;         /**< 2 s edge counting window active */
+volatile SoftwareTimer grid_timeout;         /**< delay_service() / detection timer */
 ADC_HandleTypeDef hadc;
 DMA_HandleTypeDef hdma_adc;
 TIM_HandleTypeDef htim1;
@@ -35,6 +75,15 @@ TIM_HandleTypeDef htim16;
 TIM_HandleTypeDef htim2;
 TIM_HandleTypeDef htim3;
 UART_HandleTypeDef huart1;
+volatile uint8_t uart_reset_requested;       /**< receive timeout: reset parser */
+volatile int32_t zero_cross_low;             /**< debounce samples read low */
+volatile int32_t zero_cross_total;           /**< debounce samples taken */
+volatile int32_t zero_cross_up;              /**< debounce samples read high */
+struct ZeroCrossWindow zero_cross_window;    /**< 2 s window: ms ticks / edges */
+
+/* ---------------------------------------------------------------------------
+ * GPIO helpers
+ * ------------------------------------------------------------------------- */
 
 GPIO_PinState read_pb7(void)
 {
@@ -45,6 +94,10 @@ GPIO_PinState read_pb2(void)
 {
     return HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_2);
 }
+
+/* ---------------------------------------------------------------------------
+ * Peripheral initialisation (STM32CubeMX style)
+ * ------------------------------------------------------------------------- */
 
 void MX_GPIO_Init(void)
 {
@@ -80,6 +133,38 @@ void MX_DMA_Init(void)
     __HAL_RCC_DMA1_CLK_ENABLE();
     HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+}
+
+void MX_ADC_Init(void)
+{
+    ADC_ChannelConfTypeDef sConfig = {0};
+
+    hadc.Instance = ADC1;
+    hadc.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;
+    hadc.Init.Resolution = ADC_RESOLUTION_12B;
+    hadc.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+    hadc.Init.ScanConvMode = ADC_SCAN_DIRECTION_FORWARD;
+    hadc.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
+    hadc.Init.LowPowerAutoWait = DISABLE;
+    hadc.Init.LowPowerAutoPowerOff = DISABLE;
+    hadc.Init.ContinuousConvMode = ENABLE;
+    hadc.Init.DiscontinuousConvMode = DISABLE;
+    hadc.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+    hadc.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+    hadc.Init.DMAContinuousRequests = DISABLE;
+    hadc.Init.Overrun = ADC_OVR_DATA_PRESERVED;
+    HAL_ADC_Init(&hadc);
+
+    sConfig.Channel = ADC_CHANNEL_5;
+    sConfig.Rank = ADC_RANK_CHANNEL_NUMBER;
+    sConfig.SamplingTime = ADC_SAMPLETIME_239CYCLES_5;
+    HAL_ADC_ConfigChannel(&hadc, &sConfig);
+    sConfig.Channel = ADC_CHANNEL_7;
+    HAL_ADC_ConfigChannel(&hadc, &sConfig);
+
+    /* The calibration factor left in DR is kept as a signed sample offset. */
+    HAL_ADCEx_Calibration_Start(&hadc);
+    adc_calibration = (int16_t)HAL_ADC_GetValue(&hadc);
 }
 
 void MX_TIM1_Init(void)
@@ -267,6 +352,116 @@ void MX_USART1_UART_Init(void)
     HAL_NVIC_EnableIRQ(USART1_IRQn);
 }
 
+/* ---------------------------------------------------------------------------
+ * HAL callbacks
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Zero-cross edge on PB7 or PB2.  Until the mains period is known every PB7
+ * edge feeds period_sample().  Afterwards an edge on the selected input
+ * starts the TIM15 debounce sampler (first sample 9 us later).
+ */
+void HAL_GPIO_EXTI_Callback(uint16_t pin)
+{
+    switch (pin) {
+    case GPIO_PIN_7:
+        if (mains_state.average == 0)
+            period_sample();
+        else if (active_input.input_select == 0) {
+            htim15.Instance->CCR1 = htim15.Instance->CNT + 9;
+            HAL_TIM_OC_Start_IT(&htim15, TIM_CHANNEL_1);
+            zero_cross_total = 0;
+            zero_cross_low = 0;
+            zero_cross_up = 0;
+        }
+        break;
+    case GPIO_PIN_2:
+        if (active_input.input_select == 1) {
+            htim15.Instance->CCR1 = htim15.Instance->CNT + 9;
+            HAL_TIM_OC_Start_IT(&htim15, TIM_CHANNEL_1);
+            zero_cross_total = 0;
+            zero_cross_low = 0;
+            zero_cross_up = 0;
+        }
+        break;
+    }
+}
+
+/**
+ * Output-compare events of all timers.
+ *  - TIM14: 1 kHz tick, 2 s zero-cross edge counting window, UART receive
+ *           timeout (requests a parser reset when it reaches 1).
+ *  - TIM2/TIM3: end of the phase-cut delay for PA12 / PA11.
+ *  - TIM16: stop_timing().
+ *  - TIM15: debounce sampler.  The edge is accepted once
+ *           zero_cross_threshold samples agree; the level gives the polarity.
+ */
+void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *h)
+{
+    if (h == &htim14) {
+        h->Instance->CCR1 = (uint16_t)h->Instance->CNT + 999;
+        global_tick++;
+        if (grid_edge_counting && ++zero_cross_window.ticks >= 2000) {
+            grid_edge_count = zero_cross_window.edges;
+            zero_cross_window.ticks = 0;
+            zero_cross_window.edges = 0;
+            grid_edge_counting = 0;
+        }
+        if (uart_frame_timeout) {
+            uart_frame_timeout--;
+            if (uart_frame_timeout == 1) uart_reset_requested = 1;
+        }
+    }
+    if (h == &htim2) dim_compare2(h);
+    if (h == &htim3) dim_compare3(h);
+    if (h == &htim16) stop_timing(h);
+    if (h == &htim15) {
+        htim15.Instance->CCR1 = htim15.Instance->CNT + 9;
+        GPIO_PinState (*read_pin)(void) = zero_cross_read;
+        if (read_pin) {
+            if (read_pin() == 1) zero_cross_up++;
+            else zero_cross_low++;
+        }
+        zero_cross_total++;
+        if (zero_cross_up >= zero_cross_threshold) {
+            HAL_TIM_OC_Stop_IT(&htim15, TIM_CHANNEL_1);
+            adc_edge(1);
+            qualified_edge(1);
+        } else if (zero_cross_low >= zero_cross_threshold) {
+            HAL_TIM_OC_Stop_IT(&htim15, TIM_CHANNEL_1);
+            adc_edge(0);
+            qualified_edge(0);
+        } else {
+            /* The original re-reads both volatiles here without using them. */
+            (void)zero_cross_threshold;
+            (void)zero_cross_total;
+        }
+    }
+}
+
+/** One byte received: feed the frame parser and re-arm reception. */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *h)
+{
+    (void)h;
+    uart_rx_byte();
+    uart_rx_arm();
+}
+
+/** ADC DMA buffer full: stop the conversion and flag the buffer as ready. */
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *h)
+{
+    (void)h;
+    adc_dma_stop();
+}
+
+/** Busy-wait @p ticks ms while still serving host frames. */
+void delay_service(uint16_t ticks)
+{
+    software_timer_start(&grid_timeout, ticks);
+    while (!software_timer_ready(&grid_timeout))
+        uart_dispatch();
+}
+
 /** 48 MHz system clock: HSI/2 x 12 PLL; USART1 clocked from PCLK1. */
 void SystemClock_Config(void)
 {
@@ -294,6 +489,76 @@ void SystemClock_Config(void)
     PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1;
     PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK1;
     HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit);
+}
+
+/* ---------------------------------------------------------------------------
+ * Main
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Start-up sequence:
+ *  1. clocks and peripherals, UART reception armed, both gates off
+ *  2. 500 ms settle, mains frequency detection (50/60 Hz)
+ *  3. dimmer off, ADC offset / mains voltage / zero-cross input calibration
+ *  4. start the fade (20 ms), relative-dimming (50 ms) and supervision (4 s)
+ *     timers, prepare the sine weights and start current measurement
+ * Then a cooperative loop serves the host link and the periodic tasks.
+ */
+int main(void)
+{
+    HAL_Init();
+    SystemClock_Config();
+    __HAL_RCC_DMA1_CLK_ENABLE();
+    MX_GPIO_Init();
+    MX_DMA_Init();
+    MX_ADC_Init();
+    MX_TIM1_Init();
+    MX_TIM2_Init();
+    MX_TIM3_Init();
+    MX_TIM14_Init();
+    MX_TIM16_Init();
+    MX_USART1_UART_Init();
+    MX_TIM15_Init();
+    uart_rx_arm();
+    uart_rx_reset();
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_12, GPIO_PIN_SET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_11, GPIO_PIN_SET);
+    delay_service(500);
+    detect_mains_frequency();
+    dimmer_set(0, 0, 1);
+    adc_initial_cal1();
+    adc_initial_cal2();
+    adc_initial_cal3();
+    software_timer_start(&dim_step_timer, 20);
+    software_timer_start(&dim_ramp_timer, 50);
+    software_timer_start(&dim_supervision_timer, 4000);
+    adc_make_weights();
+    adc_select_wait(4);
+    adc_set_state(1);
+    zero_cross_read = active_input.input_select == 0 ? read_pb7 : read_pb2;
+    firmware_ready = 1;
+
+    for (;;) {
+        uart_dispatch();
+        if (uart_reset_requested) {
+            uart_reset_requested = 0;
+            uart_rx_reset();
+        }
+        adc_poll();
+        if (software_timer_ready(&dim_step_timer)) {
+            software_timer_start(&dim_step_timer, 20);
+            fade_update(&fade_state);
+        }
+        if (software_timer_ready(&dim_supervision_timer)) {
+            software_timer_clear(&dim_supervision_timer);
+            if (grid_edge_count != 0) check_frequency();
+        }
+        if (software_timer_ready(&dim_ramp_timer)) {
+            software_timer_start(&dim_ramp_timer, 50);
+            relative_tick();
+        }
+        warmup_tick();
+    }
 }
 
 /** Called by HAL error paths; the original firmware ignores errors. */

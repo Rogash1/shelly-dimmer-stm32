@@ -1,36 +1,36 @@
-name: check
-# The Shelly-specific part of the reconstruction is not in this repository,
-# so the complete firmware cannot be built here.  This workflow checks the
-# redistributable part and verifies the published application functions
-# against the official Shelly image.  The image is downloaded from Shelly
-# during the run, checked by SHA-256, used for comparison only and deleted;
-# no firmware binary is stored or uploaded as an artifact.
+name: verify
+# Rebuild the firmware from source and require a byte-identical image.
+# The comparison image is downloaded from Shelly during the run (SHA-256
+# checked) and used only for comparison.  No firmware image (reference or
+# build output) is committed, cached or uploaded as an artifact.
 on:
   push:
   pull_request:
 
 jobs:
-  check:
+  verify:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      - name: Python tools compile
-        run: python3 -m py_compile tools/*.py
-      - name: Shell scripts parse
-        run: for f in build.sh run.sh tools/*.sh; do bash -n "$f"; done
-      - name: No withheld sources, analysis artifacts or firmware images
+      - name: No firmware images or analysis projects in git
         run: |
-          for p in analysis reference results tests Core/Src/dimmer.c Core/Src/uart_protocol.c Core/Src/adc_measurement.c Core/Src/soft_timer.c; do
-            test ! -e "$p" || { echo "unexpected: $p"; exit 1; }
-          done
           ! git ls-files | grep -E '\.(bin|elf|hex|map|gbf|rea-snapshot)$'
+          test ! -e analysis && test ! -e reference
       - uses: actions/cache@v4
         with:
           path: .cache
           key: gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux
-      - name: Toolchain download and checksums
-        run: bash tools/get_toolchain.sh
-      - name: Published functions byte-identical to the official image
-        run: bash tools/verify_cleared.sh
+      - run: bash tools/get_toolchain.sh
+      - run: bash build.sh
+      - name: Official comparison image (download only)
+        run: mkdir -p reference && python3 esphome-shelly-dimmer/tools/extract_stock_firmware.py --download -o reference/stm_from_SHDM-2_v1.14.0.bin
+      - run: cmp build/firmware.bin reference/stm_from_SHDM-2_v1.14.0.bin
+      - run: python3 tools/check.py --strict
+      - run: bash tools/clean_test.sh
+      - run: python3 tests/host.py
+      - run: bash tools/verify_cleared.sh reference/stm_from_SHDM-2_v1.14.0.bin
+      - name: Remove firmware images
+        if: always()
+        run: rm -rf build reference release

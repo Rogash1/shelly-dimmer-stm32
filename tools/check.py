@@ -12,9 +12,19 @@ def save(name,head,rows):
         w=csv.writer(f,delimiter='\t',lineterminator='\n')
         w.writerow(head.split());w.writerows(rows)
 o=(P/'reference/stm_from_SHDM-2_v1.14.0.bin').read_bytes()
-v=(A/'base.bin').read_bytes()
 b=(P/'build/firmware.bin').read_bytes()
 if digest(o)!='2857249f84ac13ff46057a69ed1945a5750514203aa101e9b0e666f986a128d5':sys.exit('Wrong reference')
+if not (A/'base.bin').exists():
+    # Public checkout: the analysis artifacts are kept local, so only the
+    # whole-image byte comparison is done.  --strict semantics are unchanged.
+    same=sum(x==y for x,y in zip(o,b))
+    print('reference',len(o),digest(o))
+    print('build    ',len(b),digest(b))
+    print('same-offset bytes',same,'of',len(o))
+    print('equal full image',o==b)
+    if '--strict' in sys.argv:sys.exit(0 if o==b else 1)
+    sys.exit(0)
+v=(A/'base.bin').read_bytes()
 if digest(v)!='d7310805dea6e201f0deb2242ec8182e83ddd00664dcb3960b0b9a39b3bba1c0':sys.exit('Wrong V7 baseline')
 base=0x8000000
 e=ELF(P/'build/firmware.elf')

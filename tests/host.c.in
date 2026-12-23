@@ -1,0 +1,65 @@
+#include <stdint.h>
+#include <assert.h>
+#include <string.h>
+typedef struct { uint16_t interval, start, state; } SoftwareTimer;
+typedef struct { int16_t current,target; uint32_t duration; double step,residual; } FadeContext;
+struct {uint8_t state,reserved[3]; uint32_t pos; uint8_t byte,remaining,frame[250],tx[252];} uart_link;
+volatile uint8_t uart_frame_ready;
+volatile uint32_t uart_frame_timeout,timing_lock;
+volatile uint16_t global_tick,adc_buffer[1000];
+int16_t adc_calibration,gate_level;
+uint16_t drive_mode;
+struct {uint16_t x,y;} calibration[102];
+volatile struct {uint16_t frequency,average;} mains_state;
+typedef struct {int16_t mode,period,width;} PhaseCutTiming;
+volatile PhaseCutTiming cut_timing;
+struct {double sum;uint16_t count;} weighted_accum;
+volatile uint32_t smoothed_power;
+static int calibration_map(int request){return request;} /* bypass fixture only */
+/* FUNCTIONS */
+static void feed(uint8_t v){uart_link.byte=v;uart_rx_byte();}
+int main(void){
+    for (unsigned len=0;len<=240;len++){
+        uart_rx_reset();feed(0);assert(uart_link.pos==0);
+        feed(1);assert(uart_frame_timeout==200);feed(7);feed(3);feed(len);
+        for(unsigned i=0;i<len;i++)feed(i);
+        assert(uart_link.state==5 && uart_link.remaining==0);
+        feed(0);feed(0);feed(4);
+        assert(uart_frame_ready==1 && uart_link.pos==len+7 && !uart_frame_timeout);
+        for(unsigned i=0;i<len;i++)assert(uart_link.frame[4+i]==i);
+        feed(1);assert(uart_link.pos==len+7);
+    }
+    uart_rx_reset();uart_link.pos=247;feed(1);assert(uart_link.pos==1 && uart_link.state==1);
+    for(unsigned t=0;t<65536;t++){
+        global_tick=t;
+        SoftwareTimer a={10,65530,1};
+        unsigned elapsed=(uint16_t)(t-65530u-(t<65530?2u:0u));
+        assert(software_timer_ready(&a)==(elapsed>=10));
+        assert(a.state==(elapsed>=10?2:1));
+    }
+    SoftwareTimer stopped={1,0,0},done={1,0,2};
+    assert(!software_timer_ready(&stopped) && software_timer_ready(&done));
+    assert(!calibration_max());calibration[101].x=2000;calibration[100].x=1999;
+    assert(calibration_max()==1999);
+    for(unsigned i=0;i<1000;i++)adc_buffer[i]=i+2;
+    adc_calibration=-2;
+    mains_state.frequency=50;assert(adc_max()==951 && adc_mean()==475);
+    mains_state.frequency=60;assert(adc_max()==792 && adc_mean()==396);
+    for(int i=1;i<=16;i++)adc_accumulate(i);
+    assert(smoothed_power==8 && weighted_accum.count==0 && weighted_accum.sum==0);
+    for(unsigned avg=8999;avg<=9000;avg++){
+        mains_state.average=avg;
+        int period=avg==8999?8333:10000;
+        for(int x=0;x<=1000;x++){
+            dimmer_set(x,1,1);
+            int w=(x>980?980:x)*period/1000;
+            if(w<200)w=0;
+            if(w>period-200)w=period-200;
+            assert(cut_timing.width==w && cut_timing.period==period && cut_timing.mode==1);
+        }
+    }
+    FadeContext f={10,12,100,0.5,0};
+    fade_update(&f);assert(f.current==10 && f.residual==0.5);
+    fade_update(&f);assert(f.current==11 && f.residual==0 && gate_level==11);
+    f.step=2;fade_update(&f);assert(gate_level==12 && f.step==0);
+}

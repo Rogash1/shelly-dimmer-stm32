@@ -5,6 +5,13 @@ Audit date: 2026-12-23.  Subject: the private V10 source tree (tag
 byte-identical to `stm_from_SHDM-2_v1.14.0.bin` (38 528 bytes, SHA-256
 `2857249f84ac13ff46057a69ed1945a5750514203aa101e9b0e666f986a128d5`).
 
+> **Publication status.**  After this audit, the repository owner decided on
+> 2026-12-23 to publish the complete reconstruction, including the 66
+> functions classified below as Shelly-specific or unresolved.  The audit
+> findings are unchanged: no redistribution permission for that part is
+> established.  The "Audit: publishable" column in section 5 records the audit
+> result, not the publication decision.
+
 The per-function result is in [FUNCTION_LICENSING.tsv](FUNCTION_LICENSING.tsv).
 The legal reasoning is in [LICENSE_ANALYSIS.md](LICENSE_ANALYSIS.md).  This
 document records the evidence and the result.
@@ -63,7 +70,8 @@ data (38 528 bytes in total, the whole image).
 Summary: **72.8 %** of the image is third-party library code with
 redistribution licences, **5.1 %** is cleared project code, and **22.0 %**
 (8 452 bytes; 66 functions plus their constants and initialised data) is
-Shelly-specific or unresolved and is not published.
+Shelly-specific or unresolved; no redistribution permission is established
+for it (published by owner decision, see the note at the top).
 
 Regenerate with `python3 tools/licensing_report.py` in the private tree.
 
@@ -80,7 +88,7 @@ Regenerate with `python3 tools/licensing_report.py` in the private tree.
 
 ## 5. Files of the V10 tree
 
-| File | Category | Published | Reason |
+| File | Category | Audit: publishable | Reason |
 |---|---|---|---|
 | `vendor/**` | ST HAL / CMSIS | yes | unmodified, licences included |
 | `Core/Inc/stm32f0xx_hal_conf.h` | ST HAL (template) | yes | ST BSD-3-Clause template, configuration values only |
@@ -103,13 +111,8 @@ Regenerate with `python3 tools/licensing_report.py` in the private tree.
 
 ## 6. Public verification
 
-`tools/verify_cleared.sh` compiles the published `Core/` files with the
-project flags and compares each published application function with the
-official image downloaded from Shelly (SHA-256 checked).  Result on
-2026-12-23: **PASS, 32 of 32 functions byte-identical** at their reference
-addresses (relocated fields masked, call targets checked).
-
-Not publicly reproducible: the complete image.  The 66 withheld functions
-and their data are needed for it.  The byte identity of the complete build
-was verified in the private tree (`cmp`, `tools/check.py --strict`,
-`tools/clean_test.sh`, host tests; see VERIFICATION.md).
+With the complete sources published, a fresh checkout reproduces the whole
+image: `build.sh`, then `cmp` and `tools/check.py --strict` against the
+official image downloaded from Shelly (see README.md and VERIFICATION.md).
+`tools/verify_cleared.sh` additionally compares the 32 functions of the
+"Independently developed" category one by one (PASS, 32 of 32).
