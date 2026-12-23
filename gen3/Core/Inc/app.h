@@ -86,8 +86,8 @@ void dimmer_calibrate(int channel, uint32_t mode);
 uint8_t dimmer_needs_calibration(int channel);
 bool dimmer_mode_flag(int channel);
 void dimmer_control_tick(void);
-uint8_t dimmer_level_fault(int channel);
-uint8_t dimmer_sync_fault(int channel);
+bool dimmer_level_fault(int channel);
+bool dimmer_sync_fault(int channel);
 
 /* output control (output.c) */
 calib_points_t *config_points(int channel);
@@ -102,6 +102,24 @@ int dimmer_get_level(int channel);
 uint8_t dimmer_busy(int channel);
 int dimmer_output_active(void);
 void dimmer_slow_tick(void);
+
+/* host protocol (stes.c) */
+void stes_set_ramp(int channel, int ms);
+void stes_set_gamma(int channel, int gamma50);
+int stes_set_level(int channel, int level);
+int stes_fault(void);
+uint16_t stes_get_param(void);
+void stes_set_param(uint16_t value);
+uint8_t stes_overtemp(void);
+uint8_t stes_overload(void);
+bool stes_protection(void);
+bool stes_sync_error(void);
+uint8_t stes_level_fault(int channel);
+void stes_reset_faults(void);
+void stes_status(uint8_t *buf, uint8_t code, uint8_t channel, int value);
+void proto_reset(void);
+void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len);
+void proto_enable(void);
 
 /* ADC / mains measurement (adc.c) */
 void adc_reset(int channel);

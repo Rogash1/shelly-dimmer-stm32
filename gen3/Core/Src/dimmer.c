@@ -24,8 +24,8 @@ typedef struct {
   int32_t delay;                /* 0x0c */
   int32_t counter;              /* 0x10 */
   uint8_t uncalibrated;         /* 0x14 */
-  uint8_t level_fault;          /* 0x15 */
-  uint8_t sync_fault;           /* 0x16 */
+  bool level_fault;             /* 0x15 */
+  bool sync_fault;              /* 0x16 */
   int32_t power;                /* 0x18 */
   int32_t index;                /* 0x1c */
   int32_t table[CAL_POINTS];    /* 0x20 */
@@ -376,14 +376,14 @@ void dimmer_control_tick(void)
   }
 }
 
-uint8_t dimmer_level_fault(int channel)
+bool dimmer_level_fault(int channel)
 {
   if (channel != 0)
     return 0;
   return dim.level_fault;
 }
 
-uint8_t dimmer_sync_fault(int channel)
+bool dimmer_sync_fault(int channel)
 {
   if (channel != 0)
     return 0;
