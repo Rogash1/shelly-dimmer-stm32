@@ -1,0 +1,24 @@
+name: check
+# The reconstructed sources are not part of this repository, so the firmware
+# cannot be built here.  This workflow checks the redistributable part.
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Python tools compile
+        run: python3 -m py_compile tools/*.py
+      - name: Shell scripts parse
+        run: for f in build.sh run.sh tools/*.sh; do bash -n "$f"; done
+      - name: No firmware images or private trees
+        run: |
+          test ! -e Core && test ! -e analysis && test ! -e reference && test ! -e results
+          ! git ls-files | grep -E '\.(bin|elf|hex|map|gbf|rea-snapshot)$'
+      - name: Toolchain download and checksums
+        run: bash tools/get_toolchain.sh

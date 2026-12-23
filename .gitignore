@@ -1,6 +1,18 @@
-bin/
-*.elf
+.tmp-*
+*.pyc
+__pycache__/
+release/
+build/
+toolchain/
+toolchain.tmp/
+.cache/
+
+# Material without redistribution rights: never commit on public branches
+/Core/
+/analysis/
+/reference/
+/results/
 *.bin
-*.o
-*.cortex-debug.*.json
-generated.*.ld
+*.elf
+*.hex
+*.map

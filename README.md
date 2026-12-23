@@ -1,81 +1,103 @@
-An open-source firmware for the STM32 co-processor on the Shelly Dimmer and Shelly Dimmer 2.
+# Shelly Dimmer 2 – STM32 co-processor firmware reconstruction
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Open in Gitpod](https://img.shields.io/badge/Gitpod-Ready--to--Code-blue?logo=gitpod)](https://gitpod.io/#https://github.com/jamesturton/shelly-dimmer-stm32)
-[![Open in Visual Studio Code](https://img.shields.io/badge/VSCode-Ready--to--Code-blue?logo=visualstudiocode&logoColor=007acc)](https://open.vscode.dev/jamesturton/shelly-dimmer-stm32)
+> This repository started as a fork of
+> [jamesturton/shelly-dimmer-stm32](https://github.com/jamesturton/shelly-dimmer-stm32),
+> an independent open-source replacement firmware (GPLv3).  On `main` that
+> firmware has been replaced by a project that reconstructs the **stock**
+> STM32 firmware of the Shelly Dimmer 2 as C source.  The replacement firmware
+> and its full history remain available: branch `archive/replacement-firmware`
+> and tag `v51.7` (and upstream).
 
-# Disclaimer
+## Status
 
-:warning: **DANGER OF ELECTROCUTION** :warning:
+A C source reconstruction of the STM32F051 firmware that ships with Shelly
+Dimmer 2 firmware 1.14.0 exists and builds **byte for byte** into the original
+image:
 
-The Shelly Dimmer 1 and Shelly Dimmer 2 connect to mains electricity (AC power), therefore there is danger of electrocution if not installed properly. If you don't know how to install it, please call an electrician (***Beware:*** certain countries prohibit installation without a licensed electrician present). Remember: _**SAFETY FIRST**_. It is not worth the risk to yourself, your family and your home if you don't know exactly what you are doing. Never tinker or try to flash a device using the serial programming interface while it is connected to MAINS ELECTRICITY (AC power).
+| | |
+|---|---|
+| Image | 38 528 bytes |
+| SHA-256 | `2857249f84ac13ff46057a69ed1945a5750514203aa101e9b0e666f986a128d5` |
+| Toolchain | GNU Arm Embedded 10-2020-q4-major (GCC 10.2.1), newlib-nano |
+| Libraries | STM32CubeF0 HAL 1.7.3, CMSIS Device F0 2.3.4, CMSIS Core 5.4.0 |
 
-We don't take any responsibility nor liability for using this software nor for the installation or any tips, advice, videos, etc. given by any member of this site or any related site.
+**The reconstructed sources (`Core/`), the analysis artifacts and the original
+image are not published here.**  The original firmware is copyrighted by Shelly
+/ Allterco Robotics, and no licence that permits redistributing it, or a source
+form that compiles to it, is known.  These files stay private until
+redistribution rights are established.  This repository contains everything
+that can be redistributed: the build system, the conventional linker script,
+the unmodified ST/Arm libraries, the verification tools, the protocol
+documentation and the ESPHome component.
 
-# Pre-build binary
-See the [releases](https://github.com/jamesturton/shelly-dimmer-stm32/releases) page to download the latest pre-build binary.
+> **Safety.**  The device switches mains voltage.  An identical image does not
+> prove that firmware is electrically or functionally safe.  Do not flash any
+> build onto a device without separate validation and approval, and never while
+> the device is connected to mains.
 
-# Instructions
+## Layout
+```
+STM32F051X8_FLASH.ld   conventional STM32CubeIDE-style linker script
+build.sh               build script (expects the sources in Core/, not included)
+run.sh                 build + comparison + host tests
+vendor/                unmodified ST HAL 1.7.3 / CMSIS (with their licence files)
+tools/                 toolchain download, byte and per-function comparison tools
+docs/                  PROTOCOL.md, TOOLCHAIN.md, VERIFICATION.md, RELEASE_NOTES.md
+esphome-shelly-dimmer/ ESPHome external component (git submodule)
+```
 
-Use [Gitpod](https://gitpod.io/#https://github.com/jamesturton/shelly-dimmer-stm32) to edit and compile the firmware from within your browser.
+## Official reference image
+The stock image is the `stm.bin` file of Shelly's official SHDM-2 firmware
+package, as served by Shelly's firmware API:
 
-For building local on your PC do:
+| | |
+|---|---|
+| Package | `http://firmware.shelly.cloud/gen1/SHDM-2.zip` (build `20230913-114008/v1.14.0-gcb84623`) |
+| Package SHA-256 | `6d2974aa2a8fc41b9238fb7c4332e707b696c32f78d299c72de543b29077485e` |
+| Location | `dimmer-l51-1.0/fs.bin`, SPIFFS file `stm.bin` |
+| Image SHA-256 | `2857249f84ac13ff46057a69ed1945a5750514203aa101e9b0e666f986a128d5` |
 
- 1. ```git clone --recurse-submodules https://github.com/jamesturton/shelly-dimmer-stm32.git```
- 2. ```cd shelly-dimmer-stm32```
- 3. ```make -C libopencm3 # (Only needed once)```
- 4. ```make -C src```
+```bash
+git clone --recurse-submodules https://github.com/Rogash1/shelly-dimmer-stm32.git
+cd shelly-dimmer-stm32
+python3 esphome-shelly-dimmer/tools/extract_stock_firmware.py --download -o stm32_stock_3.111.bin
+```
 
-If you have an older git, or got ahead of yourself and skipped the ```--recurse-submodules```
-you can fix things by running ```git submodule update --init``` (This is only needed once)
+The script downloads the package from Shelly, checks both hashes and extracts
+the image.  Nothing from Shelly is redistributed by this repository.
 
-To flash the firmware directly to the STM32 chip using a programmer such as the Black Magic Probe (ST-Link could also be used):
+## Tools
+```bash
+bash tools/get_toolchain.sh         # download + verify GNU Arm 10-2020-q4 into toolchain/
+python3 tools/check.py --strict     # byte comparison of build/firmware.bin with reference/
+bash tools/funcstate.sh             # per-function comparison against the reference
+```
+`build.sh`, `run.sh`, `tools/clean_test.sh` and `tools/make_release.sh` need the
+reconstructed sources and therefore only work in the private tree.
 
- 5. ```make -C src flash BMP_PORT=/dev/ttyBmpGdb```
+## ESPHome
+The submodule [`esphome-shelly-dimmer`](esphome-shelly-dimmer/)
+([Rogash1/esphome-shelly-dimmer](https://github.com/Rogash1/esphome-shelly-dimmer))
+is the ESPHome external component.  It supports the stock STM32 firmware and
+the replacement firmware v51.x, and it keeps the stock firmware by default.
+Stock-firmware operation was validated in Home Assistant on one device (see
+the component's changelog).  See its README.
 
-# Communication protocol
-Information on the communication protocol used can be found [here](COMMUNICATION.md).
+## Branches and tags
+| Ref | Content |
+|---|---|
+| `main` | this project (redistributable part) |
+| `archive/replacement-firmware`, tag `v51.7` | the previous replacement firmware |
+| future `device/<name>` branches | device-specific work |
 
-# Pinout
-Here is a guess of the pinout of the *STM32F031K6* chip.
+## Documentation
+* [docs/PROTOCOL.md](docs/PROTOCOL.md): UART protocol of the stock firmware.
+* [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md): toolchain identification and provenance.
+* [docs/VERIFICATION.md](docs/VERIFICATION.md): verification report of the
+  reconstruction (run on the private tree).
+* [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md): release notes.
 
-![stm32f031k6](https://user-images.githubusercontent.com/6130792/86444616-494b8080-bd11-11ea-8eeb-c07b69b8af35.PNG)
-
-| Pin   | Name      | Function - Shelly Dimmer 1    | Function - Shelly Dimmer 2    | Pin type |
-| ----- | --------- | ----------------------------- | ----------------------------- | - |
-| 1     | VDD       | 3V3                           | 3V3                           |  |
-| 2     | OCS_IN    | -                             | -                             |  |
-| 3     | OCS_OUT   | -                             | -                             |  |
-| 4     | NRST      | NRST                          | NRST                          |  |
-| 5     | VDDA      | 3V3                           | 3V3                           |  |
-| 6     | PA0       | CF1 HLW8012                   | -                             | Input  |
-| 7     | PA1       | CF HLW8012                    | -                             | Input  |
-| 8     | PA2       | -                             | -                             | Input  |
-| 9     | PA3       | -                             | ??                            | Input  |
-| 10    | PA4       | -                             | -                             | Input  |
-| 11    | PA5       | -                             | Live pin sense                | Analog |
-| 12    | PA6       | TEST POINT                    | -                             | Input  |
-| 13    | PA7       | TEST POINT                    | Output pin sense              | Analog |
-| 14    | PB0       | -                             | ??                            | Input  |
-| 15    | PB1       | -                             | Board HW version?             | Input  |
-| 16    | PB2       | Zero-crossing detection       | ??                            | Input ExtInt  |
-| 17    | VDD       | GND                           | GND                           |  |
-| 18    | PA8       | ON MOSFET 1                   | -                             | Input  |
-| 19    | PA9       | USART_TX                      | USART_TX                      | AltFun |
-| 20    | PA10      | USART_RX                      | USART_RX                      | AltFun |
-| 21    | PA11      | ON MOSFET 2                   | ON MOSFET 1                   | Output |
-| 22    | PA12      | -                             | ON MOSFET 2                   | Output |
-| 23    | PA13      | SWDIO                         | SWDIO                         | AltFun |
-| 24    | PA14      | SWCLK                         | SWCLK                         | AltFun |
-| 25    | PA15      | -                             | -                             | Input  |
-| 26    | PB3       | -                             | -                             | Input  |
-| 27    | PB4       | -                             | -                             | Input  |
-| 28    | PB5       | -                             | -                             | Input  |
-| 29    | PB6       | -                             | -                             | Input  |
-| 30    | PB7       | -                             | Pin7 A42 BAKN                 | Input ExtInt Live - Output |
-| 31    | BOOT0     | BOOT0                         | BOOT0                         |  |
-| 32    | PB8       | SEL HLW8012                   | -                             | Input  |
-
-# Useful links
- - [HLW8012 Information](https://tinkerman.cat/post/hlw8012-ic-new-sonoff-pow)
- - [STM32F031 Reference manual](https://www.st.com/resource/en/reference_manual/dm00031936-stm32f0x1stm32f0x2stm32f0x8-advanced-armbased-32bit-mcus-stmicroelectronics.pdf)
+## Licenses
+See [LICENSES.md](LICENSES.md).  Short version: the files written for this
+project are GPLv3 (see LICENSE, as in the original fork); `vendor/` keeps its
+BSD-3-Clause / Apache-2.0 licences; the submodule keeps the ESPHome licence.
