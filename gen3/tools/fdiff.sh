@@ -2,6 +2,7 @@
 # Analysis: compile one source file like build.sh and compare one function with the
 # reference at its target address (relocations masked), then show an instruction diff.
 # usage: [VARIANT=us] tools/fdiff.sh FUNC SRC [extra cc opts]   (FUNC as named in analysis/targets.tsv)
+# KEEP_DIR=<dir> also saves the two listings (r.s reference, o.s build) there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fn=$1; src=$2; shift 2
@@ -26,4 +27,5 @@ arm-none-eabi-objdump -D -b binary -marm -Mforce-thumb --adjust-vma=0x08000000 -
   --stop-address=$(printf '0x%x' $((0x$ref + size))) reference/lpsu_$variant.bin \
   | tail -n +8 | cut -f2- | sed -E 's/;.*//; s/<[^>]*>//; s/[[:space:]]+$//' > "$t/r.s"
 arm-none-eabi-objdump -d -j "$sec" "$t/o.o" | tail -n +7 | cut -f2- | sed -E 's/;.*//; s/<[^>]*>//; s/[[:space:]]+$//' > "$t/o.s"
+[ -n "${KEEP_DIR:-}" ] && cp "$t/r.s" "$t/o.s" "$KEEP_DIR/"
 [ -n "${QUIET:-}" ] || diff -y -W 120 "$t/r.s" "$t/o.s" | ${PAGER_CMD:-cat}
