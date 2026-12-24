@@ -31,7 +31,7 @@ static COMP_HandleTypeDef *ln_comp;
 static COMP_HandleTypeDef *lo_comp;
 static uint8_t monitor_seen;
 static uint8_t output_ln;
-static uint8_t pending_adc;
+static bool pending_adc;
 static TIM_HandleTypeDef *period_timer;
 static int32_t phase_lost_count;
 static int32_t probe_value;
@@ -335,9 +335,9 @@ static void phase_comp_lo(COMP_HandleTypeDef *hcomp)
   if (wiring_lo)
   {
     uint32_t now = HAL_GetTick();
-    uint32_t prev = sync_edge_tick;
+    int32_t d = abs((int32_t)(now - sync_edge_tick));
     sync_edge_tick = now;
-    if (abs((int32_t)(now - prev)) > 7)
+    if (d > 7)
     {
       uint32_t csr = hcomp->Instance->CSR;
       uint8_t m = mode;
