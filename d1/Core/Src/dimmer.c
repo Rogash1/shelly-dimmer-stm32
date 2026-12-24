@@ -47,6 +47,12 @@ int calibration_interval(int16_t x)
  * Map a requested brightness through the calibration curve by linear
  * interpolation.  Without a complete table (last point 0) the request is
  * returned unchanged; outside the table the result is 1000.
+ *
+ * The four table loads are written through LOADPTS on purpose, as in the
+ * Dimmer 2 (../Core/Src/dimmer.c): GCC -Og folds the "i + 2" index computation
+ * into the loads in the original order only when they share one source
+ * location, which the macro achieves together with -ftrack-macro-expansion=0
+ * for this file (sources.sh).  Without the flag 4 bytes differ.
  */
 int16_t calibration_map(int16_t request)
 {
@@ -54,8 +60,10 @@ int16_t calibration_map(int16_t request)
         if (request < calibration[3].y) request = calibration[3].y;
         int i = calibration_interval(request);
         if (i == -1) return 1000;
-        uint16_t a = calibration[i + 2].x, b = calibration[i + 3].x,
-                 x = calibration[i + 2].y, y = calibration[i + 3].y;
+#define LOADPTS(a, b, x, y, i) \
+        uint16_t a = calibration[i + 2].x, b = calibration[i + 3].x, \
+                 x = calibration[(unsigned)i + 2].y, y = calibration[(unsigned)i + 3].y
+        LOADPTS(a, b, x, y, i);
         if ((y > 1000 && x > 1000) || (b > 1000 && a > 1000)) return 1000;
         if (y > 1000) y = 1000;
         if (b > 1000) b = 1000;

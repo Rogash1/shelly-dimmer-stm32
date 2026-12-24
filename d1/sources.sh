@@ -14,3 +14,6 @@ sources=(
   Core/Src/soft_timer.c
   "$d"/Source/Templates/gcc/startup_stm32f031x6.s
 )
+# Per-file flags.  dimmer.c: -ftrack-macro-expansion=0, the same documented
+# assumption as for the Dimmer 2 (calibration_map(), LOADPTS; see README.md).
+src_flags() { case "$1" in */dimmer.c) echo -ftrack-macro-expansion=0;; esac; }

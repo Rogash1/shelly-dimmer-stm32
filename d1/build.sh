@@ -14,7 +14,7 @@ trap '[ -n "${KEEP_BUILD:-}" ] || rm -rf "$build"' EXIT
 objects=()
 for f in "${sources[@]}"; do
     obj="$build/$(basename "${f%.*}").o"
-    "$cc" "${opts[@]}" -c "$f" -o "$obj"
+    "$cc" "${opts[@]}" $(src_flags "$f") -c "$f" -o "$obj"
     objects+=("$obj")
 done
 "$cc" "${arch[@]}" -T STM32F031X6_FLASH.ld --specs=nosys.specs -Wl,-Map="$build/firmware.map" -Wl,--gc-sections -static --specs=nano.specs \

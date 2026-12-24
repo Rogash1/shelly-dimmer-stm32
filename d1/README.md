@@ -35,9 +35,9 @@ The stock image is not part of the repository.  With a local copy at
 
 | | |
 |---|---|
-| Functions (application, MSP, handlers, soft timer) | 62 of 64 exact |
+| Functions (application, MSP, handlers, soft timer) | 63 of 64 exact |
 | Library code (HAL -Og, libgcc, newlib) | linked unmodified, at the original addresses |
-| Whole image | 24,308 bytes = original size, **13 differing bytes** |
+| Whole image | 24,308 bytes = original size, **9 differing bytes** |
 | RAM layout | all symbols at the original addresses |
 
 Open differences:
@@ -45,8 +45,16 @@ Open differences:
 * `command_poll` (9 bytes): the instructions are identical, but the local
   frame has the reply struct at `sp+0` instead of `sp+8` (and the volatile
   copy of the pulse count at `sp+36` instead of `sp+4`).
-* `calibration_map` (4 bytes): one literal-pool load of `calibration` is
-  scheduled one instruction later than in the original.
+
+## Compiler-specific assumptions
+
+* `-ftrack-macro-expansion=0` for `dimmer.c` with the `LOADPTS` macro in
+  `calibration_map()`: the same assumption as in the Dimmer 2 build
+  (`../docs/RECONSTRUCTION.md`, section 3).  It changes no other instruction.
+* Source spellings that select the original code generation, e.g. a separately
+  named `limit` variable in `check_frequency()`, `average > 17999 ? 10000 : 8333`
+  in `dimmer_set()`, the volatile copy of the pulse period in `command_poll()`,
+  and per-field volatile qualifiers of `MainsMeasurement` (`dimmer.h`).
 
 ## Device notes
 

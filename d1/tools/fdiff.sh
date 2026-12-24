@@ -8,7 +8,7 @@ fn=$1; src=$2; shift 2
 export PATH="$PWD/../toolchain/bin:$PATH"
 . ./sources.sh
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
-arm-none-eabi-gcc "${opts[@]}" "$@" -c "$src" -o "$t/o.o"
+arm-none-eabi-gcc "${opts[@]}" $(src_flags "$src") "$@" -c "$src" -o "$t/o.o"
 arm-none-eabi-ar rc "$t/a.a" "$t/o.o"
 python3 ../tools/libmatch.py reference/d1_stm.bin "$t/a.a" --expect analysis/targets.tsv --only o.o \
   | awk -F'\t' -v f="$fn" '{n=split($4,a,","); for(i=1;i<=n;i++) if(a[i]==f) print $3"\t"$5" bytes\t"$7"\t"$8}'
