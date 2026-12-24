@@ -13,8 +13,13 @@
 #include "app.h"
 
 typedef struct {
-  uint8_t on;               /* 0x00 */
-  uint8_t ramping;          /* 0x01 */
+  union {
+    struct {
+      uint8_t on;           /* 0x00 */
+      uint8_t ramping;      /* 0x01 */
+    };
+    uint16_t state;
+  };
   uint8_t pad2[2];
   float reserved;           /* 0x04 */
   float target;             /* 0x08 */
@@ -176,7 +181,7 @@ void dimmer_slow_tick(void)
         phase_set_level(0, 0);
       } else {
         if (!out.calibrated) {
-          lvl = lvl + 0.5f;
+          v = (int)(lvl + 0.5f);
         } else {
           pct = lvl / 10.0f;
           gamma = out.gamma;
@@ -223,8 +228,9 @@ void dimmer_slow_tick(void)
                 lvl = 1000.0f;
             }
           }
+          v = (int)lvl;
         }
-        v = ((int)lvl * out.max_value + 500) / 1000;
+        v = (v * out.max_value + 500) / 1000;
         phase_set_level(0, (v * phase_max_delay() + 500) / 1000);
       }
     }
@@ -242,8 +248,7 @@ void calibration_init(int channel, uint16_t value, uint8_t enable)
   out.target = 0;
   out.calibrated = enable;
   out.max_value = value;
-  out.on = 0;
-  out.ramping = 0;
+  out.state = 0;
   memcpy(&out.points, config_points(0), sizeof(out.points));
   out.slope = 6.1f;
   out.gamma = 1.0f;
