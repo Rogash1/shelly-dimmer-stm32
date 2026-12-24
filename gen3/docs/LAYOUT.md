@@ -18,21 +18,41 @@ from the image; the reference stays local (`gen3/reference/`, ignored by git).
 | Range | Content | Status |
 |---|---|---|
 | 0x08000000–0xb8 | vector table, 46 entries (16 + 30 IRQ) | |
-| 0xb8–0x150 | crtbegin (`__do_global_dtors_aux`, `frame_dummy`, …) | library |
+| 0xb8–0x150 | crtbegin with TM clone hooks (`deregister_tm_clones`, `register_tm_clones`, `__do_global_dtors_aux`, `frame_dummy`) | exact with the Ubuntu crtbegin (docs/TOOLCHAIN.md) |
 | 0x150–0x325c | plain `.text`: `strlen`, `__gnu_thumb1_case_*`, libgcc division and soft-float (`__aeabi_*`, `__clzsi2`) | exact |
-| 0x325c–0x5534 | **application group A** (main at 0x368c) | to reconstruct |
-| 0x5534–0x55a8 | `stm32g0xx_it.c` (NMI, HardFault, SVC, PendSV, SysTick, IRQ handlers) | to reconstruct |
-| 0x55a8–~0x58f8 | `stm32g0xx_hal_msp.c` | to reconstruct |
+| 0x325c–0x5534 | **application group A** (main at 0x368c) | reconstructed |
+| 0x5534–0x55a8 | `stm32g0xx_it.c` (NMI, HardFault, SVC, PendSV, SysTick, IRQ handlers) | reconstructed |
+| 0x55a8–~0x58f8 | `stm32g0xx_hal_msp.c` | reconstructed |
 | ~0x58f8–0x9b88 | HAL in CubeMX Makefile order: adc, adc_ex, comp, crc, crc_ex, iwdg, tim, tim_ex, hal, rcc, rcc_ex, flash, flash_ex, gpio, dma, pwr_ex, cortex, uart, uart_ex | exact with the derived conf |
-| 0x9b88–0xa334 | **application group B** (phase control: TIM compare registers, zero-cross filtering) | to reconstruct |
+| 0x9b88–0xa334 | **application group B** (phase control: TIM compare registers, zero-cross filtering) | reconstructed |
 | 0xa334 | `SystemInit` (empty: no `USER_VECT_TAB_ADDRESS`) | |
 | 0xa336–0xa3a4 | `syscalls.c` (CubeIDE template) | |
 | 0xa3a4–0xa3e4 | `sysmem.c` `_sbrk` (heap end 0x20004400 = 18 KiB − 1 KiB stack) | |
-| 0xa3e4–0xa6bc | **application group C** (NTC temperature with `log()`, UART TX queue, …) | to reconstruct |
+| 0xa3e4–0xa6bc | **application group C** (NTC temperature with `log()`, UART TX queue, …) | reconstructed |
 | 0xa6bc–0xa71c | startup (`Reset_Handler`, `Default_Handler`) + `__errno` | |
 | 0xa71c–~0xf0c0 | newlib-nano (printf incl. float, dtoa, malloc, stdio), libm `log`, then rodata | library exact |
 | 0xf0c0–0xf310 | `.data` initialisers (copied to 0x20000000–0x20000250; `.bss` to 0x20001104). `FLASH_Program_Fast` sits here (RAM function) | |
 
-Application code to reconstruct: groups A, B and C, plus it.c and msp.c.
-That is about 140 functions and roughly 13 KB of code. HAL, libraries and
-startup are already matched.
+## Reconstruction status (`tools/status.sh`)
+Every module is reconstructed: groups A, B and C, it.c and msp.c, 127
+application functions in all. The full link (`CRT_DIR=build-crt ./build.sh eu`,
+see docs/TOOLCHAIN.md) gives an image of the original size (62,224 bytes).
+Every function and RAM symbol sits at its original address, apart from the
+adc.o swap below.
+
+| | |
+|---|---|
+| application functions exact | 118 of 127 |
+| image size | 62,224 bytes = original |
+| RAM symbols at the original address | all mapped symbols |
+| differing bytes | 1,622 (inside the functions below) |
+
+Non-exact functions, all at their original size:
+- `adc_conv_cplt`/`adc_recalibrate`: both exact, but in swapped order.
+- `adc_init`: 44/48, only the callback literal moves with the swap.
+- `adc_process`: block order.
+- `dimmer_control_tick`: scheduling and register allocation.
+- `dimmer_slow_tick`: block order of the gamma/interpolation part.
+- `proto_rx`: scheduling and register allocation.
+- `phase_apply`, `phase_sync`, `phase_comp_lo`, `phase_poll`: single
+  register choices.
