@@ -48,9 +48,9 @@ void supervision_tick(uint32_t dt)
   phase_monitor();
   temp = ntc_temperature();
   if (prot_overtemp) {
-    if (temp < 97.0f)
+    if (temp < STES_TEMP_RESUME)
       prot_overtemp = 0;
-  } else if (temp > 103.0f) {
+  } else if (temp > STES_TEMP_TRIP) {
     prot_overtemp = 1;
   }
   if (prot_overtemp)
@@ -453,7 +453,7 @@ static void MX_TIM3_Init(void)
   TIM_OC_InitTypeDef sConfigOC = {0};
 
   htim3.Instance = TIM3;
-  htim3.Init.Prescaler = 319;
+  htim3.Init.Prescaler = STES_TIM_PRESCALER;
   htim3.Init.CounterMode = TIM_COUNTERMODE_DOWN;
   htim3.Init.Period = 1000;
   htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
@@ -501,7 +501,7 @@ static void MX_TIM2_Init(void)
   TIM_MasterConfigTypeDef sMasterConfig = {0};
 
   htim2.Instance = TIM2;
-  htim2.Init.Prescaler = 319;
+  htim2.Init.Prescaler = STES_TIM_PRESCALER;
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim2.Init.Period = 4294967295;
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;

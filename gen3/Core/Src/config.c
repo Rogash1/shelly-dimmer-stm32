@@ -67,7 +67,7 @@ static bool config_write(void)
 void config_defaults(void)
 {
   memset(&cfg, 0, sizeof(cfg));
-  cfg.hdr.flags.mode = 7;
+  cfg.hdr.flags.mode = STES_DEFAULT_MODE;
   cfg.hdr.flags.param = 3;
   cfg.hdr.word1.lo = 1000;
   cfg.hdr.word1.max_level = 600;

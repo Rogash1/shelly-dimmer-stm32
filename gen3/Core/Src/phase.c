@@ -464,14 +464,14 @@ void phase_toggle_edge(void)
   if (wiring_lo)
   {
     HAL_COMP_Stop(ln_comp);
-    zc_delay = 40;
+    zc_delay = STES_ZC_DELAY_LO;
     HAL_COMP_Start(lo_comp);
     zc_margin = 40;
   }
   else
   {
     HAL_COMP_Stop(lo_comp);
-    zc_delay = 110;
+    zc_delay = STES_ZC_DELAY_LN;
     HAL_COMP_Start(ln_comp);
     zc_margin = 4;
   }

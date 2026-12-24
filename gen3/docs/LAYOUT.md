@@ -42,10 +42,10 @@ adc.o swap below.
 
 | | |
 |---|---|
-| application functions exact | 118 of 127 |
+| application functions exact | 120 of 127 |
 | image size | 62,224 bytes = original |
 | RAM symbols at the original address | all mapped symbols |
-| differing bytes | 1,622 (inside the functions below) |
+| differing bytes | 1,615 (inside the functions below) |
 
 Non-exact functions, all at their original size:
 - `adc_conv_cplt`/`adc_recalibrate`: both exact, but in swapped order.
@@ -54,5 +54,7 @@ Non-exact functions, all at their original size:
 - `dimmer_control_tick`: scheduling and register allocation.
 - `dimmer_slow_tick`: block order of the gamma/interpolation part.
 - `proto_rx`: scheduling and register allocation.
-- `phase_apply`, `phase_sync`, `phase_comp_lo`, `phase_poll`: single
-  register choices.
+- `phase_apply`, `phase_sync`: compare operand order (`cmp a, b` against
+  `cmp b, a`), 4 bytes each.
+
+The US variant (Gen4 US) is built from the same tree, see docs/VARIANTS.md.

@@ -57,6 +57,39 @@ typedef union {
   };
 } config_header_t;
 
+/* Hardware variant (STES-EU vs STES-US power stage), see docs/VARIANTS.md. */
+#ifdef STES_VARIANT_US
+#define STES_FW_MAJOR       60      /* 0x30 version reply byte 1 */
+#define STES_NTC_LIMIT      796
+#define STES_NTC_OFFSET     795.1456310679612
+#define STES_RAMP_MIN_MS    12
+#define STES_ZC_DELAY_LO    34
+#define STES_ZC_DELAY_LN    136
+#define STES_DEFAULT_MODE   1       /* leading edge */
+#define STES_VMON_SCALE     103.0f  /* supply monitor divider */
+#define STES_TEMP_TRIP      113.0f  /* overtemperature trip, deg C */
+#define STES_TEMP_RESUME    107.0f
+#define STES_TIM_PRESCALER  266     /* TIM2/TIM3 phase timer prescaler */
+#define STES_SQRT2          1.414214f
+#define STES_POWER_DIV      160     /* power = mean * Vrms / div */
+#define STES_CURRENT_MUL    279     /* current = mean * mul / 100 */
+#else
+#define STES_FW_MAJOR       0
+#define STES_NTC_LIMIT      490
+#define STES_NTC_OFFSET     489.68609865470853
+#define STES_RAMP_MIN_MS    1
+#define STES_ZC_DELAY_LO    40
+#define STES_ZC_DELAY_LN    110
+#define STES_DEFAULT_MODE   7       /* trailing edge */
+#define STES_VMON_SCALE     223.0f  /* supply monitor divider */
+#define STES_TEMP_TRIP      103.0f  /* overtemperature trip, deg C */
+#define STES_TEMP_RESUME    97.0f
+#define STES_TIM_PRESCALER  319     /* TIM2/TIM3 phase timer prescaler */
+#define STES_SQRT2          1.4142135f
+#define STES_POWER_DIV      235     /* power = mean * Vrms / div */
+#define STES_CURRENT_MUL    235     /* current = mean * mul / 100 */
+#endif
+
 /* main.c */
 void watchdog_fault(int fault);
 void watchdog_init(IWDG_HandleTypeDef *hiwdg);

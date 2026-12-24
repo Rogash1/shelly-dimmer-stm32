@@ -74,8 +74,8 @@ void dimmer_set_ramp(int channel, int ms)
 
   if (channel != 0)
     return;
-  if (ms <= 0)
-    ms = 1;
+  if (ms < STES_RAMP_MIN_MS)
+    ms = STES_RAMP_MIN_MS;
   else if (ms > 2000)
     ms = 2000;
   ms += ms / 10;

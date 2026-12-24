@@ -163,7 +163,7 @@ void adc_init(ADC_HandleTypeDef *hadc)
 
 float adc_supply_peak(void)
 {
-  return (float)vmon_avg.avg * 3.0f * 223.0f / 4095.0f;
+  return (float)vmon_avg.avg * 3.0f * STES_VMON_SCALE / 4095.0f;
 }
 
 int32_t adc_supply_rms(void)
@@ -205,7 +205,7 @@ void adc_process(void)
       mean = sum / 20;
       if (mean < 0)
         mean = 0;
-      res_state.power = mean * adc_supply_rms() / 235;
+      res_state.power = mean * adc_supply_rms() / STES_POWER_DIV;
 
       sum = 0;
       for (i = 0; i < 20; i++)
@@ -213,7 +213,7 @@ void adc_process(void)
       mean = sum / 20;
       if (mean < 0)
         mean = 0;
-      res_state.current = mean * 235 / 100;
+      res_state.current = mean * STES_CURRENT_MUL / 100;
     }
     cur_state.abs_sum = 0;
     cur_state.count = 0;
@@ -269,7 +269,7 @@ float adc_vbat(void)
 
 int32_t adc_ntc_raw(void)
 {
-  if (vmon_avg.raw < 490)
-    return (int32_t)(489.68609865470853 - (double)vmon_avg.raw);
+  if (vmon_avg.raw < STES_NTC_LIMIT)
+    return (int32_t)(STES_NTC_OFFSET - (double)vmon_avg.raw);
   return 0;
 }

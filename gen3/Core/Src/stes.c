@@ -131,7 +131,7 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
       switch (rx.buf[3]) {
       case 0x30:
         out[4] = 0;
-        out[5] = 0;
+        out[5] = STES_FW_MAJOR;
         out[6] = 20;
         debug_print("STES: Read version, HW Rev. %d\r\n", rx.buf[4]);
         n = 3;

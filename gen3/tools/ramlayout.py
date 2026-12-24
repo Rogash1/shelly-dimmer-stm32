@@ -26,7 +26,7 @@ for l in nm.splitlines():
 img = subprocess.run(['toolchain/bin/arm-none-eabi-objcopy', '-O', 'binary', elf, '/dev/stdout'],
                      capture_output=True).stdout
 refaddr = {}
-for l in open('analysis/targets.tsv'):
+for l in open(sys.argv[3] if len(sys.argv) > 3 else 'analysis/targets.tsv'):
     p = l.rstrip('\n').split('\t')
     if p[0] != 'reference':
         refaddr.setdefault(p[2], (int(p[0], 16), int(p[1])))

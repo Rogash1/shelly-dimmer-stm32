@@ -52,10 +52,21 @@ void dimmer_calibrate(int channel, uint32_t mode)
   dimmer_set_ramp(0, 10);
   dimmer_set_level(0, 0);
   hdr = config_get();
+#ifdef STES_VARIANT_US
+  hdr.word1.raw = (uint16_t)hdr.word1.raw | (600 << 16);
+  hdr.flags.mode_ok = 1;
+  hdr.flags.trailing = 0;       /* US power stage starts in leading edge */
+  hdr.flags.uncalibrated = 1;
+#else
   hdr.flags.raw |= 0x20003;
   hdr.word1.raw = (uint16_t)hdr.word1.raw | (600 << 16);
+#endif
   config_set(hdr);
+#ifdef STES_VARIANT_US
+  if (phase_edge_trailing())
+#else
   if (!phase_edge_trailing())
+#endif
     phase_toggle_edge();
   dim.delay = 1000;
   if (dim.request == 0) {
@@ -109,32 +120,43 @@ void dimmer_control_tick(void)
     dim.sync_fault = 0;
     dim.delay = 3000;
     dim.state = 2;
+#ifndef STES_VARIANT_US
     if (!phase_ready()) {
       dim.level_fault = 1;
       dim.state = 11;
     }
+#endif
     dim.max_level = 1000;
+#ifdef STES_VARIANT_US
+    dim.mode_b2 = 0;
+#else
     dim.mode_b2 = 1;
+#endif
     dim.mode_ok = 1;
     dim.uncalibrated = 0;
     dim.grid_220v = 0;
     dim.wiring = 0;
     dim.power = 0;
     memset(dim.table, 0, sizeof(dim.table));
-    dim.avg_count = 0;
     dim.counter = 0;
+    dim.avg_count = 0;
     dim.avg_sum = 0;
     break;
 
   case 2:
     dim.delay = 10;
     if (zero_cross_present()) {
-      if (adc_supply_peak() / 1.4142135f > 170.0f)
+      if (adc_supply_peak() / STES_SQRT2 > 170.0f)
         dim.grid_220v = 1;
       debug_print("Grid 220V %s\r\n", dim.grid_220v ? "true" : "false");
       dimmer_set_ramp(0, 200);
       dimmer_set_level(0, 1000);
+#ifdef STES_VARIANT_US
+      dim.wiring = 0;           /* no l-o wiring probe on the US stage */
+      dim.state = 4;
+#else
       dim.state = 3;
+#endif
     } else if (++dim.counter > 400) {
       debug_print("No synchronization! ");
       dim.sync_fault = 1;
@@ -364,8 +386,15 @@ void dimmer_control_tick(void)
     debug_print("Ch%d Calib fail!\r\n", 0);
     hdr = config_get();
     dim.uncalibrated = 1;
+#ifdef STES_VARIANT_US
+    hdr.word1.raw = (uint16_t)hdr.word1.raw | (600 << 16);
+    hdr.flags.mode_ok = 1;
+    hdr.flags.trailing = 0;
+    hdr.flags.uncalibrated = 1;
+#else
     hdr.flags.raw |= 0x20003;
     hdr.word1.raw = (uint16_t)hdr.word1.raw | (600 << 16);
+#endif
     config_set(hdr);
     config_reapply_mode();
     dim.delay = 4000;
