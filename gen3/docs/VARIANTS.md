@@ -60,7 +60,7 @@ from the reference.
 | application functions exact | 122 of 126 (`phase_ready` not linked) |
 | image size | 62,216 bytes = original |
 | RAM symbols at the original address | all mapped symbols |
-| differing bytes | 1,393 (inside the non-exact functions) |
+| differing bytes | 1,283 (inside the non-exact functions) |
 
 The non-exact functions are the same as in EU (docs/LAYOUT.md).  Until
 `adc_process` was exact, the US image was 8 bytes short: the original has an

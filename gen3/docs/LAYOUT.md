@@ -45,16 +45,57 @@ adc.o swap below.
 | application functions exact | 123 of 127 |
 | image size | 62,224 bytes = original |
 | RAM symbols at the original address | all mapped symbols |
-| differing bytes | 1,409 (inside the functions below) |
+| differing bytes | 1,302 (inside the functions below) |
 
 Non-exact functions, all at their original size:
 - `adc_conv_cplt`/`adc_recalibrate`: both exact, but in swapped order.
 - `adc_init`: 44/48, only the callback literal moves with the swap.
 - `dimmer_control_tick`: scheduling and register allocation.
 - `dimmer_slow_tick`: block order of the gamma/interpolation part.
-- `proto_rx`: scheduling and register allocation.
+- `proto_rx`: 620/640. Only case 0x61/0x62 differs: the register assignment
+  of the rx base, the channel and the level (see below).
 
 The US variant (Gen4 US) is built from the same tree, see docs/VARIANTS.md.
+
+### proto_rx: what the code told about the source
+
+Each of these was read from the original instructions, then confirmed by
+building the variant (score in brackets, of 640 scored bytes):
+
+1. Reply tail (558). The original's checksum loop counts a register from the
+   frame length (n + 5) down to 3. It seeds the sum with `frame - 5` and
+   addresses the checksum slot as `frame - 1`. The payload length is a
+   `uint16_t` that becomes the frame length (`n += 4`), and the new
+   `*tx_len` is computed in an `int`. With an `int n`, GCC cannot reassociate
+   the signed sum, and the loop keeps the plain `len` counter.
+2. Read before write (597). `rx.buf[4]` is loaded before the stores to
+   `out[]`. Those are `uint8_t` stores that may alias `rx`, so sched2 can only
+   keep the load first if the source reads it first (cases 0x30, 0x41, 0x51,
+   0x52). `restrict` on `tx` changes the switch head instead, so the original
+   did not use it.
+3. Index loop (613). `for (i = 0; i < len; i++) c = data[i];` becomes a new
+   pointer IV in IVopts. It is set up after the length check, which matches
+   the spill store after `bhi` and the `end, p` compare. A pointer loop
+   coalesces `p` with `data`, so the store happens before the check.
+4. Big-endian parameter (620). Case 0x64 is `u = rx.buf[4] << 8 | rx.buf[5]`.
+   The `rev16`/`uxth` pair comes from GCC's bswap pass: it sees a
+   byte-swapped 16-bit load, which a strict-alignment target splits into two
+   `ldrb`. CMSIS `__REV16` (inline asm, 32-bit result) leaves the
+   pre-`uxth` value live and changes the cross-jump with case 0x40.
+
+Remaining, case 0x61/0x62. The original has the rx base in r5, the channel in
+r6 and the level in r7; ours has r6, r7 and r5. In the IRA dump, the level
+forms a copy thread with the shifted high byte (thread frequency 7000). That
+equals the rx base pointer's frequency, and the tie goes to the lower allocno
+number, so the level is coloured first. The following were tried and leave
+the allocation unchanged:
+
+- statement order;
+- separate block-local variables, with any combination of types;
+- using another existing variable for the channel or the level;
+- every equivalent form of the `? 0 : 18` status code;
+- a named `dimmer_measure` result in case 0x60;
+- a combined `case 0x61: case 0x62:` with a test.
 
 ### adc_process: how the block order was matched
 
