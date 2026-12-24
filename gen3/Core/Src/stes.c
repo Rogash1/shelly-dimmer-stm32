@@ -67,7 +67,7 @@ static uint8_t proto_checksum(const uint8_t *data, uint32_t len)
 
 void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
 {
-  const uint8_t *p, *end;
+  uint32_t i;
   uint8_t c, cs, cmd, ch;
   uint8_t *out;
   uint16_t n;
@@ -77,10 +77,10 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
   if (len > PROTO_MAX_RX)
     return;
   *tx_len = 0;
-  for (p = data, end = data + len; p != end; p++) {
+  for (i = 0; i < len; i++) {
     if (proto_blocked)
       continue;
-    c = *p;
+    c = data[i];
     switch (rx.state) {
     case 0:
       if (rx.count == 0) {
