@@ -50,9 +50,37 @@ adc.o swap below.
 Non-exact functions, all at their original size:
 - `adc_conv_cplt`/`adc_recalibrate`: both exact, but in swapped order.
 - `adc_init`: 44/48, only the callback literal moves with the swap.
-- `adc_process`: block order.
+- `adc_process`: block order (cause traced, see below).
 - `dimmer_control_tick`: scheduling and register allocation.
 - `dimmer_slow_tick`: block order of the gamma/interpolation part.
 - `proto_rx`: scheduling and register allocation.
 
 The US variant (Gen4 US) is built from the same tree, see docs/VARIANTS.md.
+
+### adc_process: cause of the block order
+
+Traced in the GCC 10.3 dumps (`-fdump-tree-all -fdump-rtl-all`) and the
+`bb-reorder.c` source:
+
+1. At `-Os`, bbro uses the "simple" algorithm.  It walks the blocks in their
+   current order and offers each block's existing fallthrough edge first.
+   It then emits the chains in the order of their head blocks.  The final
+   layout is therefore fixed by the block order that RTL expansion inherits
+   from GIMPLE.  Probabilities, `__builtin_expect` and most flags have no
+   influence on it.
+2. The original falls through from the zero-countdown test to the
+   restart tail (`ble` to the zero-tracking body).  The body forms its own
+   chain, which is emitted after the `index >= 20` block.  For that, the body
+   must follow the tail in GIMPLE block order.
+3. Writing the body after the tail (reached by `goto`) moves only its `c == 0`
+   part.  The C front end puts a goto-predictor `PREDICT` before every `goto`,
+   so the `if` arm becomes a separate forwarder block.  CFG cleanup merges
+   that forwarder with its single successor (the first block of the body).
+   `gimple_merge_blocks()` keeps the forwarder's position, which pulls the
+   block back before the tail.  An early return that restarts DMA, with a
+   repeated tail, fails the same way: tail-merge joins the copies, and the
+   merged block is folded into a forwarder in front of the decrement.
+4. Experiment kept on the local branch `exp/gen3-adc-zero-goto`:
+   `adc_process` 131 to 158 of 284 matching bytes, image 1,607 to 1,558
+   differing bytes, size unchanged.  It is not merged into this branch
+   because the function is still not exact.
