@@ -46,6 +46,28 @@ Open differences:
   frame has the reply struct at `sp+0` instead of `sp+8` (and the volatile
   copy of the pulse count at `sp+36` instead of `sp+4`).
 
+  Cause (traced in the GCC 10.2 sources, `reload1.c` and `ira-costs.c`): the
+  struct address is a pseudo register with an equivalence `sfp + const`.  IRA
+  rematerializes it at every use (the original's repeated `add r2, sp, #8`
+  and the direct `[sp, #12]` and `[sp, #16]` stores) only if its "equivalence
+  gain" stays above zero.  The gain starts at the cost of the defining insn (4
+  units times the block frequency).  `note_reg_elim_costly()` subtracts the
+  cost of the eliminated address for every halfword store, because Thumb-1
+  has no `strh` with an sp base.  At IRA time that address is `sp + offset`.
+  Offset 0 is a bare register with cost 0, so the gain survives.  Any other
+  offset costs one instruction, the gain drops to 0 and IRA keeps the address
+  in a low register (`str r3, [r2, #4]` and so on).
+  So in the original the struct was at `sp+0` while IRA ran, and the 4-byte
+  slot at `sp+4` was created afterwards: by reload, for a value that received
+  no hard register.  That slot pushed the struct to `sp+8`.  A `volatile` local
+  (any spelling) gets its slot at expand time, before IRA, and so cannot give
+  this layout.  The reconstruction keeps the struct at `sp+0` (`reserved[24]`,
+  the volatile copy above it): the instructions match, and only the frame
+  offsets differ.  No natural C form tested so far makes GCC 10.2 spill a
+  single-use value without register pressure.  Tested: a non-volatile copy,
+  a `register` copy, a `register volatile` copy, a copy declared after the
+  struct, and `"m"` and `"rm"` asm operands (diagnostics only).
+
 ## Compiler-specific assumptions
 
 * `-ftrack-macro-expansion=0` for `dimmer.c` with the `LOADPTS` macro in
