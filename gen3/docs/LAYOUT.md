@@ -45,7 +45,7 @@ adc.o swap below.
 | application functions exact | 120 of 127 |
 | image size | 62,224 bytes = original |
 | RAM symbols at the original address | all mapped symbols |
-| differing bytes | 1,615 (inside the functions below) |
+| differing bytes | 1,607 (inside the functions below) |
 
 Non-exact functions, all at their original size:
 - `adc_conv_cplt`/`adc_recalibrate`: both exact, but in swapped order.

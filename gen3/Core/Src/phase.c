@@ -80,17 +80,17 @@ static void phase_apply(void)
     off = 0;
     break;
   }
-  on += zc_delay;
-  if (on > per)
-    on -= per;
-  off += zc_delay;
+  uint32_t uon = on + zc_delay, uoff;
+  if ((int32_t)uon > per)
+    uon -= per;
+  uoff = off + zc_delay;
   {
     TIM_TypeDef *t = tim_phase->Instance;
     int32_t zc;
-    t->CCR1 = on;
-    if (off > per)
-      off -= per;
-    t->CCR2 = off;
+    t->CCR1 = uon;
+    if ((int32_t)uoff > per)
+      uoff -= per;
+    t->CCR2 = uoff;
     zc = zc_delay;
     if (zc_delay > per)
       zc = zc_delay - per;
@@ -297,11 +297,11 @@ static void phase_sync(TIM_HandleTypeDef *htim)
   per = period_ticks;
   if (per / 2 < cnt)
   {
-    int32_t s, c;
+    uint32_t s, c;
     d = per - cnt;
     s = d;
     c = cnt;
-    if (s > step)
+    if ((int32_t)s > step)
       s = step;
     t->CNT = s + c;
   }
