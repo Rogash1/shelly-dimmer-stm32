@@ -4,8 +4,10 @@
 # usage: tools/status.sh [eu|us]   needs reference/lpsu_<variant>.bin (local, not in git);
 #        us also needs analysis/targets_us.tsv (tools/usmap.py)
 #        CRT_DIR defaults to build-crt (tools/fetch-crt.sh build-crt)
-# Prints: per-function counts, the non-exact functions, image size, SHA-256,
-# differing bytes and RAM symbols at other addresses than in the original.
+# Prints three separate metrics: function-level identity (exact functions),
+# aligned image similarity (tools/imgsim.py, tolerant of address shifts) and
+# absolute whole-image identity (position-by-position differing bytes); also
+# image size, SHA-256 and RAM symbols at other addresses than in the original.
 # Exit status 0 only for a byte-identical image.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,7 +26,8 @@ awk -F'\t' '$6!="EXACT" {printf "  %-28s %5s bytes  %s\n", $2, $3, $5}' <<<"$sco
 bin=build/firmware_$variant.bin
 echo "image: $(stat -c%s "$bin") bytes (original $(stat -c%s "$ref"))  sha256 $(sha256sum "$bin" | cut -c1-16)…"
 nd=$(cmp -l "$bin" "$ref" 2>/dev/null | wc -l || true)
-echo "differing bytes: $nd"
+echo "differing bytes (absolute, by position): $nd"
+python3 tools/imgsim.py "$bin" "$ref"
 moved=$(python3 tools/ramlayout.py "build/firmware_$variant.elf" "$ref" "$tsv" | grep -c MOVED || true)
 echo "RAM symbols at other addresses: $moved"
 if cmp -s "$bin" "$ref"; then echo "BYTE-IDENTICAL"; else exit 1; fi
