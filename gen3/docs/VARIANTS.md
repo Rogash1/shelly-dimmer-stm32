@@ -57,7 +57,7 @@ from the reference.
 
 | | |
 |---|---|
-| application functions exact | 119 of 126 (`phase_ready` not linked) |
+| application functions exact | 121 of 126 (`phase_ready` not linked) |
 | image size | 62,208 bytes (original 62,216) |
 | RAM symbols at the original address | all mapped symbols |
 
