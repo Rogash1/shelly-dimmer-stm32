@@ -130,10 +130,11 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
       memmove(out, rx.buf, 4);
       switch (rx.buf[3]) {
       case 0x30:
+        ch = rx.buf[4];
         out[4] = 0;
         out[5] = STES_FW_MAJOR;
         out[6] = 20;
-        debug_print("STES: Read version, HW Rev. %d\r\n", rx.buf[4]);
+        debug_print("STES: Read version, HW Rev. %d\r\n", ch);
         n = 3;
         break;
       case 0x40:
@@ -146,8 +147,8 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         n = 3;
         break;
       case 0x41:
-        out[4] = 17;
         ch = rx.buf[4];
+        out[4] = 17;
         out[6] = 0;
         debug_print("STES: RD vport wrong param\r\n");
         out[5] = ch;
@@ -161,16 +162,16 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         n = 3;
         break;
       case 0x51:
-        out[4] = 17;
         ch = rx.buf[4];
+        out[4] = 17;
         debug_print("STES: RSET lRL wrong param\r\n");
         out[5] = ch;
         out[6] = 0;
         n = 3;
         break;
       case 0x52:
-        out[4] = 17;
         ch = rx.buf[4];
+        out[4] = 17;
         out[6] = 0;
         debug_print("STES: RD lRL wrong param\r\n");
         out[5] = ch;
