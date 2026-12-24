@@ -57,13 +57,12 @@ from the reference.
 
 | | |
 |---|---|
-| application functions exact | 121 of 126 (`phase_ready` not linked) |
-| image size | 62,208 bytes (original 62,216) |
+| application functions exact | 122 of 126 (`phase_ready` not linked) |
+| image size | 62,216 bytes = original |
 | RAM symbols at the original address | all mapped symbols |
+| differing bytes | 1,393 (inside the non-exact functions) |
 
-The 7 non-exact functions are the same as in EU (docs/LAYOUT.md). The image
-is 8 bytes short because of `adc_process`. In the US original its code before
-the literal pool ends 2 bytes off a word boundary, so an alignment `nop`
-follows; in the build it does not. That comes from the open block-order
-difference in this function. Every address after `adc_process` is shifted,
-so most bytes of the image differ.
+The non-exact functions are the same as in EU (docs/LAYOUT.md).  Until
+`adc_process` was exact, the US image was 8 bytes short: the original has an
+alignment `nop` before that function's literal pool, the build did not, and
+every later address was shifted (42,256 differing bytes).

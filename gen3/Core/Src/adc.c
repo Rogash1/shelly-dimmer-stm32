@@ -176,7 +176,7 @@ int32_t adc_supply_rms(void)
 
 void adc_process(void)
 {
-  int32_t n;
+  int32_t n, c;
 
   HAL_ADC_Stop_DMA(adc_handle);
   HAL_NVIC_DisableIRQ(DMA1_Channel1_IRQn);
@@ -194,8 +194,8 @@ void adc_process(void)
     res_state.value_hist[res_state.index] = res_state.value - offset;
     res_state.abs_hist[res_state.index] = abs_avg - (offset >> 1);
     if (++res_state.index >= 20) {
-      int32_t sum;
       int32_t i;
+      int32_t sum;
       int32_t mean;
 
       res_state.index = 0;
@@ -216,31 +216,44 @@ void adc_process(void)
       res_state.current = mean * STES_CURRENT_MUL / 100;
     }
     cur_state.abs_sum = 0;
-    cur_state.count = 0;
     cur_state.weighted = 0.0;
+    cur_state.count = 0;
     cur_state.max = -4095;
     cur_state.min = 4095;
   }
 
-  if (cur_state.zero_countdown != 0) {
-    int32_t c = --cur_state.zero_countdown;
-    if (c < 20) {
-      cur_state.zero_sum += cur_state.abs_avg;
-      if (c == 0) {
-        int32_t z = cur_state.zero_sum / 20;
-        int ok = 0;
-        if (z >= 1500 && z <= 3000) {
-          cur_state.zero = z;
-          ok = 1;
-        }
-        cur_state.zero_sum = 0;
-        debug_print("New zero val is %d,%s in range\r\n", cur_state.zero, ok ? "" : " not");
-      }
+  /*
+   * Zero-offset calibration runs during the last 20 cycles of the countdown.
+   * Its body is placed after the DMA restart: break leaves the block, and the
+   * body jumps back to restart.  (This source shape gives the original block
+   * layout; a goto into the body or a second copy of the restart does not, see
+   * docs/LAYOUT.md.)
+   */
+  do {
+    if (cur_state.zero_countdown != 0) {
+      c = --cur_state.zero_countdown;
+      if (c < 20)
+        break;
     }
-  }
+restart:
+    HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+    HAL_ADC_Start_DMA(adc_handle, adc_samples, 5);
+    return;
+  } while (0);
 
-  HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
-  HAL_ADC_Start_DMA(adc_handle, adc_samples, 5);
+  /* zero-offset calibration: average abs_avg over the last 20 cycles */
+  cur_state.zero_sum += cur_state.abs_avg;
+  if (c == 0) {
+    int32_t z = cur_state.zero_sum / 20;
+    uint8_t ok = 0;
+    if (z >= 1500 && z <= 3000) {
+      cur_state.zero = z;
+      ok = 1;
+    }
+    cur_state.zero_sum = 0;
+    debug_print("New zero val is %d,%s in range\r\n", cur_state.zero, ok ? "" : " not");
+  }
+  goto restart;
 }
 
 int32_t adc_current(int channel)

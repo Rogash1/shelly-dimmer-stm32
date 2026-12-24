@@ -42,45 +42,60 @@ adc.o swap below.
 
 | | |
 |---|---|
-| application functions exact | 122 of 127 |
+| application functions exact | 123 of 127 |
 | image size | 62,224 bytes = original |
 | RAM symbols at the original address | all mapped symbols |
-| differing bytes | 1,607 (inside the functions below) |
+| differing bytes | 1,409 (inside the functions below) |
 
 Non-exact functions, all at their original size:
 - `adc_conv_cplt`/`adc_recalibrate`: both exact, but in swapped order.
 - `adc_init`: 44/48, only the callback literal moves with the swap.
-- `adc_process`: block order (cause traced, see below).
 - `dimmer_control_tick`: scheduling and register allocation.
 - `dimmer_slow_tick`: block order of the gamma/interpolation part.
 - `proto_rx`: scheduling and register allocation.
 
 The US variant (Gen4 US) is built from the same tree, see docs/VARIANTS.md.
 
-### adc_process: cause of the block order
+### adc_process: how the block order was matched
 
-Traced in the GCC 10.3 dumps (`-fdump-tree-all -fdump-rtl-all`) and the
-`bb-reorder.c` source:
+Traced in the GCC 10.3 dumps (`-fdump-tree-all -fdump-rtl-all`) and in the
+`bb-reorder.c`, `tree-ssa-tail-merge.c` and C front-end sources:
 
 1. At `-Os`, bbro uses the "simple" algorithm.  It walks the blocks in their
    current order and offers each block's existing fallthrough edge first.
    It then emits the chains in the order of their head blocks.  The final
    layout is therefore fixed by the block order that RTL expansion inherits
-   from GIMPLE.  Probabilities, `__builtin_expect` and most flags have no
-   influence on it.
-2. The original falls through from the zero-countdown test to the
-   restart tail (`ble` to the zero-tracking body).  The body forms its own
-   chain, which is emitted after the `index >= 20` block.  For that, the body
-   must follow the tail in GIMPLE block order.
-3. Writing the body after the tail (reached by `goto`) moves only its `c == 0`
-   part.  The C front end puts a goto-predictor `PREDICT` before every `goto`,
-   so the `if` arm becomes a separate forwarder block.  CFG cleanup merges
-   that forwarder with its single successor (the first block of the body).
-   `gimple_merge_blocks()` keeps the forwarder's position, which pulls the
-   block back before the tail.  An early return that restarts DMA, with a
-   repeated tail, fails the same way: tail-merge joins the copies, and the
-   merged block is folded into a forwarder in front of the decrement.
-4. Experiment kept on the local branch `exp/gen3-adc-zero-goto`:
-   `adc_process` 131 to 158 of 284 matching bytes, image 1,607 to 1,558
-   differing bytes, size unchanged.  It is not merged into this branch
-   because the function is still not exact.
+   from GIMPLE.  Probabilities, `__builtin_expect` and single `-f` options
+   have no influence on it (all `-Os` options swept, on and off).
+2. The original falls through from the zero-countdown test into the DMA
+   restart and enters the zero-tracking body with `ble`.  So in GIMPLE the
+   body follows the restart, and only one copy of the restart exists.  With
+   two copies, RTL code hoisting loads `&adc_samples` early (not in the
+   original).  Tree tail-merge cannot join copies that contain the
+   `adc_handle` load (`vuse_escaped && vuse1 != vuse2`).
+3. `goto body` does not work: the C front end puts a goto-predictor `PREDICT`
+   before every `goto`.  The `if` arm becomes its own block, and CFG cleanup
+   merges it with the body's first block, at the position of the `if` arm.
+   `break` carries no `PREDICT` and jumps straight to the loop exit.  So the
+   body follows a `do { ... break; ... restart; return; } while (0)` block
+   and jumps back to `restart`.
+4. Register allocation in the remaining blocks:
+   - `uint8_t ok`: the flag no longer coalesces with `c`.
+   - `i` declared before `sum`: the pseudo-register numbering gives the
+     original copy direction for the shared zero.
+   - `weighted = 0.0` before `count = 0`: the double zero then overlaps the
+     integer zero in `r3`, so IRA picks `r0:r1` (Thumb-1 order r3, r2, r1,
+     r0, and odd register pairs are penalised).  sched2 restores the
+     original store order.
+
+Experiments: local branches `exp/gen3-adc-zero-goto` (goto, 158 of 284) and
+`exp/gen3-adc-break` (break, then the exact version).
+
+Why the goto experiment gained 49 image bytes while the function score rose
+by only 27: the score counts only the 284 unmasked bytes of the 332 code
+bytes, and leaves out the literal pool.  The image count also includes:
+- 5 bytes in masked relocation fields (`bl` and literal-pool references),
+  which match once the instructions are at the original positions;
+- 17 literal-pool bytes, whose order follows first use in the new block
+  order.
+Nothing outside the function changed (1,407 bytes either way).
