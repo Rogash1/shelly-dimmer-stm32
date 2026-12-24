@@ -202,10 +202,10 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         break;
       case 0x64:
         out[4] = 0;
-        u = __REV16(rx.buf[4] | rx.buf[5] << 8);
-        out[6] = u;
-        stes_set_param(u);
-        out[5] = u >> 8;
+        v = (uint16_t)__REV16(rx.buf[4] | rx.buf[5] << 8);
+        stes_set_param(v);
+        out[5] = v >> 8;
+        out[6] = v;
         n = 3;
         break;
       case 0x65:
