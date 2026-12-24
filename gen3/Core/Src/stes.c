@@ -70,7 +70,7 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
   const uint8_t *p, *end;
   uint8_t c, cs, cmd, ch;
   uint8_t *out;
-  int n;
+  uint16_t n;
   int a, b, v;
   uint16_t u;
 
@@ -243,11 +243,12 @@ void proto_rx(const uint8_t *data, uint32_t len, uint8_t *tx, uint16_t *tx_len)
         break;
       }
       out[3] |= 0x80;
-      out[2] = ++n;
-      out[n + 3] = proto_checksum(&out[3], n);
-      n += *tx_len + 4;
-      if (n <= PROTO_MAX_TX)
-        *tx_len = n;
+      out[2] = ++n;                                 /* payload length */
+      n += 4;                                       /* whole frame incl. checksum */
+      out[n - 1] = proto_checksum(&out[3], n - 4);
+      v = *tx_len + n;
+      if (v <= PROTO_MAX_TX)
+        *tx_len = v;
       proto_reset();
       break;
     }
