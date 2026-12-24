@@ -1,0 +1,59 @@
+# Shelly Dimmer 1: STM32 firmware reconstruction
+
+C reconstruction of the STM32 firmware of the first-generation Shelly Dimmer
+(STM32F031x6, 32 KB flash, 4 KB RAM, image 24,308 bytes).  The Dimmer 1
+firmware is an earlier version of the Dimmer 2 code base in `../Core`; many
+functions are byte-identical with it, the rest were rewritten from the
+disassembly until they compile to the original instructions.
+
+Local branch `dimmer1`; not published.
+
+## Build
+
+    ./build.sh            # -> build/firmware.{elf,bin,map}, prints size and SHA-256
+
+| Item | Value |
+|---|---|
+| Compiler | Arm GNU Embedded 10-2020-q4-major (GCC 10.2.1), `../toolchain` (same as Dimmer 2; `../tools/get_toolchain.sh`) |
+| Flags | `-mcpu=cortex-m0 -mthumb -Og -g -ffunction-sections -fdata-sections`, link with nano/nosys specs and `--gc-sections` |
+| HAL | `../vendor/stm32f0xx-hal-driver-1.7.3` (shared with Dimmer 2) |
+| CMSIS device | `../vendor/cmsis-device-f0-2.3.3`: the original `SystemInit` is the RCC-reset version that ST removed in 2.3.4.  2.3.3 shipped together with HAL 1.7.3 in STM32CubeF0. |
+| Linker script | `STM32F031X6_FLASH.ld` (the Dimmer 2 script with 32 KB flash / 4 KB RAM) |
+| Object order | HAL (cortex, dma, gpio, rcc_ex, rcc, tim_ex, tim, uart_ex, uart, hal), main, uart_protocol, dimmer, msp, it, system, soft_timer, startup, newlib (`sources.sh`) |
+
+## Verification (local only)
+
+The stock image is not part of the repository.  With a local copy at
+`reference/d1_stm.bin` (SHA-256 `b0cb3aae…9c42`) and the address map
+`analysis/targets.tsv`:
+
+    tools/status.sh       # per-function scores + whole-image comparison; exit 0 only if byte-identical
+    tools/score.sh SRC…   # score the functions of single files at their original addresses
+    tools/fdiff.sh FUNC SRC
+
+## Status
+
+| | |
+|---|---|
+| Functions (application, MSP, handlers, soft timer) | 62 of 64 exact |
+| Library code (HAL -Og, libgcc, newlib) | linked unmodified, at the original addresses |
+| Whole image | 24,308 bytes = original size, **13 differing bytes** |
+| RAM layout | all symbols at the original addresses |
+
+Open differences:
+
+* `command_poll` (9 bytes): the instructions are identical, but the local
+  frame has the reply struct at `sp+0` instead of `sp+8` (and the volatile
+  copy of the pulse count at `sp+36` instead of `sp+4`).
+* `calibration_map` (4 bytes): one literal-pool load of `calibration` is
+  scheduled one instruction later than in the original.
+
+## Device notes
+
+* Timers: TIM1 CC (second half wave), TIM2 CH2 input capture on PA1,
+  TIM3 (end of slot), TIM14 (1 ms software tick, lowest priority), TIM16/17
+  (gate outputs).  Zero cross on PB2 (EXTI2_3).  USART1 on PA9/PA10.
+* No ADC and no TIM15, unlike Dimmer 2.
+* Protocol differences from Dimmer 2: version bytes `0x3a 0x02`, no input or
+  calibration-clear commands, a 12-byte poll reply (error, level, pulse
+  period, status).

@@ -9,6 +9,8 @@
 | `Core/Inc/stm32f0xx_hal_conf.h` | STMicroelectronics HAL 1.7.3 configuration template, configuration values changed | BSD-3-Clause (ST notice in the file) |
 | `vendor/stm32f0xx-hal-driver-1.7.3/` | STMicroelectronics, STM32CubeF0 HAL 1.7.3, unmodified | BSD-3-Clause (`License.md` in the directory) |
 | `vendor/cmsis-device-f0-2.3.4/` | STMicroelectronics, CMSIS Device F0 2.3.4, unmodified | package `License.md`: Apache-2.0; file headers: BSD-3-Clause (both kept, both permit redistribution) |
+| `vendor/cmsis-device-f0-2.3.3/` | STMicroelectronics, CMSIS Device F0 2.3.3 (github.com/STMicroelectronics/cmsis_device_f0, tag v2.3.3, commit 585a3b869a35), unmodified; used by the Dimmer 1 build (`d1/`) | package `License.md`: Apache-2.0; file headers: BSD-3-Clause (both kept, both permit redistribution) |
+| `d1/` | Dimmer 1 reconstruction: same split as above (`d1/Core/Src/{main,dimmer,uart_protocol}.c` and headers reverse-engineered; `stm32f0xx_it.c`, `stm32f0xx_hal_msp.c`, scripts and docs written for this project) | as the corresponding rows above |
 | `vendor/cmsis-core-5.4.0_cm0/` | Arm, CMSIS Core 5.4.0, unmodified | Apache-2.0 (`LICENSE.txt` in the directory) |
 | `esphome-shelly-dimmer/` (submodule) | derived from ESPHome 2026.12.2 | ESPHome license: C++ GPLv3, Python MIT |
 | toolchain (not included) | Arm GNU Embedded 10-2020-q4-major | GPLv3 with GCC Runtime Library Exception; newlib BSD-style |

@@ -15,3 +15,8 @@ toolchain.tmp/
 *.elf
 *.hex
 *.map
+
+# Dimmer 1: proprietary reference and local analysis stay local
+/d1/reference/
+/d1/analysis/
+/d1/build/
